@@ -6,7 +6,7 @@
 #
 # Usage:
 #   bash-k [--dir <path>] <command> [options] [args]
-#   bin/bash_k [--dir <path>] <command> [options] [args]
+#   bash-k/bin/bash_k [--dir <path>] <command> [options] [args]
 #
 # Features:
 #   - Parses commands and options with native Bash allowlist validation and --
