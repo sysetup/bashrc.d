@@ -750,7 +750,7 @@ EOF
     . "${HOME}/.bashrc.d/loader.sh"
     required=(
       ls ll la l lt lsize lr l1 tree tree2 tree3 lmax lsafe
-      c h p reload
+      c h p clip pc cliprun reload
       u as ai
       myip st
       gs gl gb gco gr gd ga gaa gc gac
@@ -774,7 +774,155 @@ EOF
   ' </dev/null
   [ "${status}" -eq 0 ]
   [[ -z "${stderr}" ]]
-  [[ "${output}" == 'inventory_ok:40' ]]
+  [[ "${output}" == 'inventory_ok:43' ]]
+}
+
+@test 'clipboard: clip, pc, and cliprun dispatch to wl-copy under WAYLAND_DISPLAY with trim support' {
+  build_minimal_bin
+  local wl_args="${TEST_FIXTURE_ROOT}/wl_copy.args"
+  local wl_data="${TEST_FIXTURE_ROOT}/wl_copy.data"
+
+  create_mock_cmd "${MOCK_BIN}" 'wl-copy' <<EOF
+printf '%s\n' "\$*" >'${wl_args}'
+cat >'${wl_data}'
+EOF
+
+  # clip preserves stdin verbatim by default and passes --trim-newline with -n.
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY='' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      printf "hello\n" | clip
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "$(cat -- "${wl_args}")" == '' ]]
+  [[ "$(cat -- "${wl_data}")" == 'hello' ]]
+  [[ "$(wc -c <"${wl_data}")" -eq 6 ]]
+
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY='' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      printf "trimmed\n" | clip -n
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "$(cat -- "${wl_args}")" == '--trim-newline' ]]
+  [[ "$(cat -- "${wl_data}")" == 'trimmed' ]]
+
+  # pc prints pwd with newline and pipes path without trailing newline to clipboard.
+  local work_dir="${TEST_FIXTURE_ROOT}/clip_cwd"
+  mkdir -m '0700' -- "${work_dir}"
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY='' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      cd -- "'"${work_dir}"'" || exit 1
+      pc
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "${output}" == "${work_dir}" ]]
+  [[ "$(cat -- "${wl_args}")" == '' ]]
+  [[ "$(cat -- "${wl_data}")" == "${work_dir}" ]]
+  [[ "$(wc -c <"${wl_data}")" -eq "${#work_dir}" ]]
+
+  # cliprun executes a command, prints its stdout, and copies stdout with optional -n trim.
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY='' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      cliprun -n -- printf "line1\nline2\n"
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "${lines[0]}" == 'line1' ]]
+  [[ "${lines[1]}" == 'line2' ]]
+  [[ "$(cat -- "${wl_args}")" == '--trim-newline' ]]
+  [[ "$(cat -- "${wl_data}")" == $'line1\nline2' ]]
+  [[ "$(wc -c <"${wl_data}")" -eq 12 ]]
+}
+
+@test 'clipboard: clip falls back to xclip and xsel under DISPLAY when Wayland is inactive' {
+  build_minimal_bin
+  local xclip_args="${TEST_FIXTURE_ROOT}/xclip.args"
+  local xclip_data="${TEST_FIXTURE_ROOT}/xclip.data"
+  local xsel_args="${TEST_FIXTURE_ROOT}/xsel.args"
+  local xsel_data="${TEST_FIXTURE_ROOT}/xsel.data"
+
+  create_mock_cmd "${MOCK_BIN}" 'xclip' <<EOF
+printf '%s\n' "\$*" >'${xclip_args}'
+cat >'${xclip_data}'
+EOF
+  create_mock_cmd "${MOCK_BIN}" 'xsel' <<EOF
+printf '%s\n' "\$*" >'${xsel_args}'
+cat >'${xsel_data}'
+EOF
+
+  # Prefer xclip when DISPLAY is set and WAYLAND_DISPLAY is empty.
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='' DISPLAY=':0' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      printf "x11_val\n" | clip --trim
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "$(cat -- "${xclip_args}")" == '-selection clipboard -rmlastnl' ]]
+  [[ "$(cat -- "${xclip_data}")" == 'x11_val' ]]
+  [ ! -e "${xsel_args}" ]
+
+  # Fall back to xsel when xclip is absent.
+  rm -f -- "${MOCK_BIN}/xclip"
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='' DISPLAY=':0' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      printf "xsel_val\n" | clip -n
+    ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ -z "${stderr}" ]]
+  [[ "$(cat -- "${xsel_args}")" == '--clipboard --input --trim' ]]
+  [[ "$(cat -- "${xsel_data}")" == 'xsel_val' ]]
+}
+
+@test 'clipboard: clip, pc, and cliprun fail closed on missing backend, bad options, and failed commands' {
+  build_minimal_bin
+  local wl_marker="${TEST_FIXTURE_ROOT}/wl_called"
+
+  # Missing backend returns 127 cleanly for clip and pc.
+  run -127 --separate-stderr env PATH="${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY=':0' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      printf "x" | clip
+    ' </dev/null
+  [[ "${stderr}" == *'no Wayland/X11 clipboard tool available'* ]]
+
+  # Help and usage validation for clip and cliprun.
+  run --separate-stderr env PATH="${MINIMAL_BIN}" /usr/bin/bash --noprofile --norc -ic '
+    . "${HOME}/.bashrc.d/loader.sh"
+    clip --help
+    cliprun --help
+    clip --bogus 2>/dev/null; printf "clip_bad=%d\n" "$?"
+    cliprun --bogus true 2>/dev/null; printf "cliprun_bad=%d\n" "$?"
+    cliprun 2>/dev/null; printf "cliprun_empty=%d\n" "$?"
+  ' </dev/null
+  [ "${status}" -eq 0 ]
+  [[ "${lines[0]}" == 'Usage: clip [-n|--trim]' ]]
+  [[ "${lines[1]}" == 'Usage: cliprun [-n|--trim] [--] <command> [args...]' ]]
+  [[ "${lines[2]}" == 'clip_bad=2' ]]
+  [[ "${lines[3]}" == 'cliprun_bad=2' ]]
+  [[ "${lines[4]}" == 'cliprun_empty=2' ]]
+
+  # cliprun must preserve failing command exit status and not touch clipboard.
+  create_mock_cmd "${MOCK_BIN}" 'wl-copy' <<EOF
+printf 'called\n' >'${wl_marker}'
+cat >/dev/null
+EOF
+  run --separate-stderr env PATH="${MOCK_BIN}:${MINIMAL_BIN}" WAYLAND_DISPLAY='wayland-0' DISPLAY='' \
+    /usr/bin/bash --noprofile --norc -ic '
+      . "${HOME}/.bashrc.d/loader.sh"
+      fail_cmd() { printf "partial_out\n"; return 42; }
+      cliprun fail_cmd
+    ' </dev/null
+  [ "${status}" -eq 42 ]
+  [[ "${output}" == 'partial_out' ]]
+  [ ! -e "${wl_marker}" ]
 }
 
 @test 'shortcuts: ls/ll/tree2 prefer eza while lmax and lsafe always invoke GNU ls' {

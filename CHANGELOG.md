@@ -10,6 +10,7 @@ Cumulative change history for the `dot-bashrc` repository (standalone `.bashrc.d
 
 ### Added
 
+- Portable Wayland/X11 clipboard helpers (`clip [-n|--trim]`, `pc`, and `cliprun [-n|--trim] [--] <command>`) in `bashrc.d/modules/system.sh` dispatching automatically to `wl-copy`, `xclip`, or `xsel` with fail-closed `127` degradation and isolated `bats` coverage in `tests/runtime.bats`.
 - Complete hardened POSIX `sh` (`dash`-compatible) base login profile (`profile/profile`) for Linux workstations and hosts (designed on Debian 13 and Debian-based distributions) implementing silent non-interactive execution, `umask 077`, validated `XDG` Base Directory exports, sanitized deduplicated existence-gated `PATH`, non-clobbering locale/editor/pager defaults, trust-checked `$HOME/.profile.d/*.sh` drop-in loading, clean namespace teardown, and guarded interactive GNU Bash handoff.
 - Host-local POSIX login extension template (`profile/profile.d/host_local.sh.example`), `.gitignore` rule for local `profile/profile.d/*.sh`, and manual installation, backup/rollback, and static verification instructions in `README.md`.
 

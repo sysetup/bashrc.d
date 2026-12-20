@@ -103,6 +103,8 @@ sudo apt update && sudo apt install -y \
   fdupes hyperfine procs sd gping thefuck
 ```
 
+For clipboard helpers (`clip`, `pc`, `cliprun`), install `wl-clipboard` on Wayland sessions or `xclip`/`xsel` on X11 sessions.
+
 Optional post-install setup for `git-delta` (`0 ms` shell overhead via `$HOME/.gitconfig`) and `tealdeer` cache refresh:
 
 ```ini
@@ -240,7 +242,7 @@ All core shortcuts are thin lowercase Bash functions guarded against option inje
 
 | Module | Shortcuts and behavior |
 | --- | --- |
-| `system` | `c` (`clear`), `h` (`history`), `p` (`pwd`), `reload [--force]` (blocks on active `jobs -p`, else `exec bash` / `exec bash -l`) |
+| `system` | `c` (`clear`), `h` (`history`), `p` (`pwd`), `clip [-n\|--trim]` (copy stdin to Wayland/X11 clipboard via `wl-copy`, `xclip`, or `xsel`), `pc` (print and copy `pwd` without trailing newline), `cliprun [-n\|--trim] [--] <cmd>` (run command, print stdout, and copy on exit `0`), `reload [--force]` (blocks on active `jobs -p`, else `exec bash` / `exec bash -l`) |
 | `files` | `ls`, `ll`, `la`, `l`, `lt`, `lsize`, `lr`, `l1`, `tree`, `tree2`, `tree3` (`eza` with GNU `ls`/`tree` fallback); `lmax`, `lsafe` (always GNU `ls`); `trash` (`trash-put` or `gio trash`); `bat` (`batcat` normalization); `dfh` (`duf`, conditional) |
 | `nav` | Cached `zoxide init bash` exposing `z` and `zi` when `zoxide` is installed |
 | `search` | `f`, `gt`, `gtl`, `rg`, `rgc`, `rgall`, `hg`, `fd` (`fdfind` normalization), plus `fzf` bindings (Debian-based paths by default) and `frg`, `fkill`, `fman` when `fzf` is installed |
