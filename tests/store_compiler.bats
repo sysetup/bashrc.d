@@ -23,8 +23,8 @@ bats_require_minimum_version 1.5.0
 setup() {
   fixture_setup
   fixture_install_runtime
-  RENDER_LIB="${REPO_ROOT}/lib/bash/bash_k_render.sh"
-  STORE_LIB="${REPO_ROOT}/lib/bash/bash_k_store.sh"
+  RENDER_LIB="${REPO_ROOT}/bash-k/lib/bash/bash_k_render.sh"
+  STORE_LIB="${REPO_ROOT}/bash-k/lib/bash/bash_k_store.sh"
   TARGET_DIR="${HOME}/.bashrc.d"
   STATE_DIR="${XDG_STATE_HOME}/bash-k"
   MOCK_BIN="${TEST_FIXTURE_ROOT}/mock_bin"

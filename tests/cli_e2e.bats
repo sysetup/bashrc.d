@@ -23,7 +23,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   fixture_setup
   fixture_install_runtime
-  BASH_K_BIN="${REPO_ROOT}/bin/bash_k"
+  BASH_K_BIN="${REPO_ROOT}/bash-k/bin/bash_k"
   TARGET_DIR="${HOME}/.bashrc.d"
   STATE_DIR="${XDG_STATE_HOME}/bash-k"
   CACHE_DIR="${XDG_CACHE_HOME}/bashrc.d"
@@ -1292,8 +1292,8 @@ EOF
   [[ "${manifest_after}" == "${manifest_before}" ]]
 }
 
-@test 'manual (BASH3-006): man/bash-k.1 renders via groff -ww -T utf8 -man with 0 stderr bytes and all 7 mandatory .SH sections in exact order' {
-  local man_src="${REPO_ROOT}/man/bash-k.1"
+@test 'manual (BASH3-006): bash-k/man/bash-k.1 renders via groff -ww -T utf8 -man with 0 stderr bytes and all 7 mandatory .SH sections in exact order' {
+  local man_src="${REPO_ROOT}/bash-k/man/bash-k.1"
   local expected_sections=$'NAME\nSYNOPSIS\nDESCRIPTION\nOPTIONS\nEXIT STATUS\nEXAMPLES\nSEE ALSO'
 
   # Verify raw .SH section headers in exact mandatory order
@@ -1326,11 +1326,11 @@ EOF
   local detached_bin="${TEST_FIXTURE_ROOT}/detached_bin"
 
   # 1. Simulate manual user installation inside fixture
-  cp -- "${REPO_ROOT}/bin/bash_k" "${inst_bin}"
+  cp -- "${REPO_ROOT}/bash-k/bin/bash_k" "${inst_bin}"
   chmod '0700' -- "${inst_bin}"
   mkdir -m '0700' -p -- "${HOME}/.local/share" "${inst_share}" "${inst_lib}"
-  cp -- "${REPO_ROOT}/lib/bash/bash_k_render.sh" "${inst_lib}/bash_k_render.sh"
-  cp -- "${REPO_ROOT}/lib/bash/bash_k_store.sh" "${inst_lib}/bash_k_store.sh"
+  cp -- "${REPO_ROOT}/bash-k/lib/bash/bash_k_render.sh" "${inst_lib}/bash_k_render.sh"
+  cp -- "${REPO_ROOT}/bash-k/lib/bash/bash_k_store.sh" "${inst_lib}/bash_k_store.sh"
   chmod '0600' -- "${inst_lib}/bash_k_render.sh" "${inst_lib}/bash_k_store.sh"
   write_bashrc_hook
 
