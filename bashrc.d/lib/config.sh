@@ -46,7 +46,7 @@ config_reset() {
 # Globals: reads CONFIG_VALUES, _CONFIG_DEFAULTS; Prereqs: none; Effects: sets out_var if given.
 config_get() {
   local _cfg_key="${1:-}"
-  [[ -n "${_cfg_key}" && -v "_CONFIG_DEFAULTS[${_cfg_key}]" ]] || return 1
+  [[ "${_cfg_key}" =~ ^[A-Z][A-Z0-9_]*$ && -v "_CONFIG_DEFAULTS[${_cfg_key}]" ]] || return 1
   if (( $# >= 2 )); then
     printf -v "$2" '%s' "${CONFIG_VALUES["${_cfg_key}"]:-}"
   else

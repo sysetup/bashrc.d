@@ -104,7 +104,7 @@ bash_k_render_validate_config_kv() {
   local key="${1:-}" val="${2:-}" mod=''
   local -a mods=()
   local -A seen=()
-  [[ -n "${key}" && -v "_BASH_K_RENDER_CONF_DEFAULTS[${key}]" ]] \
+  [[ "${key}" =~ ^[A-Z][A-Z0-9_]*$ && -v "_BASH_K_RENDER_CONF_DEFAULTS[${key}]" ]] \
     || _bash_k_render_err "unknown config key: ${key}" 2 \
     || return 2
   [[ "${val}" != *$'\r'* && "${val}" != *$'\n'* ]] \

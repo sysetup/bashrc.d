@@ -59,9 +59,8 @@ _safe_source_mode_ok() {
 # In: path, out_var; Out: none; Status: 0 ok, 1 stat failed. Globals: reads _SAFE_SOURCE_MODES; Prereqs: stat; Effects: sets out_var.
 _safe_source_get_mode() {
   local _ss_path="$1" _ss_out="$2" _ss_val=''
-  if [[ -v "_SAFE_SOURCE_MODES[${_ss_path}]" ]]; then
-    _ss_val="${_SAFE_SOURCE_MODES["${_ss_path}"]}"
-  else
+  _ss_val="${_SAFE_SOURCE_MODES["${_ss_path}"]:-}"
+  if [[ -z "${_ss_val}" ]]; then
     _ss_val="$(stat -c '%a' -- "${_ss_path}" 2>/dev/null)" || return 1
   fi
   printf -v "${_ss_out}" '%s' "${_ss_val}"

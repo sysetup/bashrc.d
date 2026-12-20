@@ -34,11 +34,18 @@ _bashrc_d_ok='false'
 if [[ -n "${_bashrc_d_root}" && -d "${_bashrc_d_root}" && ! -L "${_bashrc_d_root}" && -O "${_bashrc_d_root}" ]] \
   && [[ -d "${_bashrc_d_root}/lib" && ! -L "${_bashrc_d_root}/lib" && -O "${_bashrc_d_root}/lib" ]] \
   && [[ -f "${_bashrc_d_safe}" && ! -L "${_bashrc_d_safe}" && -r "${_bashrc_d_safe}" && -O "${_bashrc_d_safe}" ]]; then
-  _bashrc_d_mode="$(stat -c '%a' -- "${_bashrc_d_safe}" 2>/dev/null)" || _bashrc_d_mode=''
-  if [[ "${_bashrc_d_mode}" =~ ^[0-7]{3,4}$ ]] \
-    && (( (${_bashrc_d_mode: -2:1} & 2) == 0 && (${_bashrc_d_mode: -1:1} & 2) == 0 )); then
-    _bashrc_d_ok='true'
-  fi
+  _bashrc_d_mode="$(stat -c '%a' -- "${_bashrc_d_root}" "${_bashrc_d_root}/lib" "${_bashrc_d_safe}" 2>/dev/null)" || _bashrc_d_mode=''
+  _bashrc_d_ok='true'
+  _bashrc_d_mods=0
+  while IFS= read -r _bashrc_d_mod; do
+    _bashrc_d_mods=$(( _bashrc_d_mods + 1 ))
+    if [[ ! "${_bashrc_d_mod}" =~ ^[0-7]{3,4}$ ]] \
+      || (( (${_bashrc_d_mod: -2:1} & 2) != 0 || (${_bashrc_d_mod: -1:1} & 2) != 0 )); then
+      _bashrc_d_ok='false'
+      break
+    fi
+  done <<<"${_bashrc_d_mode}"
+  (( _bashrc_d_mods == 3 )) || _bashrc_d_ok='false'
 fi
 
 if [[ "${_bashrc_d_ok}" == 'true' ]]; then
