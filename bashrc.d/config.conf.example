@@ -1,0 +1,28 @@
+# .bashrc.d v4 declarative configuration template.
+# Copy to $HOME/.bashrc.d/config.conf with mode 0600.
+# Grammar: UTF-8/LF KEY=value, blank lines, and whole-line # comments only.
+# Values after the first '=' are literal (do not quote or add inline comments).
+
+# Default interactive editor (^[A-Za-z0-9._/-]+$)
+EDITOR=nano
+
+# Startup figlet banner (true | false)
+BANNER=false
+
+# Banner word rendered by figlet (<= 64 chars)
+BANNER_LOGO=bash
+
+# Optional subtitle below banner (<= 120 chars; empty disables)
+BANNER_MESSAGE=
+
+# figlet font name (^[A-Za-z0-9._-]+$)
+BANNER_FONT=smslant
+
+# Active prompt renderer (twoline_color | twoline | distro)
+PROMPT_STYLE=twoline_color
+
+# ANSI color palette (mono | green | ocean | 0)
+THEME=mono
+
+# Comma-separated core modules in exact load order
+MODULES_ENABLED=shellopts,history,theme,banner,prompt,system,files,nav,search,git,pkg,net,tools

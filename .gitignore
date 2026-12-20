@@ -1,0 +1,13 @@
+# Ephemeral test and agent scratch storage
+.agent-tmp/
+
+# Local runtime configuration and generated/host-specific shell modules
+bashrc.d/config.conf
+bashrc.d/managed.d/*.sh
+bashrc.d/custom.d/*.sh
+
+# Editor and OS artifacts
+*.swp
+*.swo
+*~
+.DS_Store

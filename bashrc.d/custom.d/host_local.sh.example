@@ -1,0 +1,62 @@
+#!/bin/bash
+# host_local.sh.example - Version 1.0.0
+# Created: 2026-12-19
+# Reference template for untracked host-specific interactive Bash helpers
+# copied to $HOME/.bashrc.d/custom.d/host_local.sh and sourced by loader.sh.
+#
+# Usage:
+#   Copy to $HOME/.bashrc.d/custom.d/host_local.sh (mode 0600), uncomment
+#   required functions, and replace all <placeholder> values with host inputs.
+#
+# Features:
+#   - Isolates host-specific helpers from tracked portable core modules
+#   - Provides placeholder templates for service, network, and directory helpers
+#   - Keeps repository free of secrets, device IDs, and hardcoded user paths
+#
+# Author: Carlos HRG
+# Role: Software Developer
+# Organization: SYSETUP.COM
+# License: MIT
+
+# Uncomment and customize only the helpers needed on the local workstation.
+# Never hardcode passwords, tokens, keys, or authenticated URIs here.
+#
+# Guard against accidental non-interactive sourcing:
+# [[ $- == *i* ]] || return 0
+#
+# Local systemd unit journal helper (replace <service-name> with local unit):
+# svc_logs() {
+#   journalctl -u '<service-name>' -n 50 --no-pager "$@"
+# }
+#
+# WireGuard tunnel helper (replace <tunnel-name> with local tunnel config):
+# wg_ctl() {
+#   local action="${1:-status}"
+#   case "${action}" in
+#     up | down)
+#       wg-quick "${action}" '<tunnel-name>'
+#       ;;
+#     *)
+#       wg show '<tunnel-name>'
+#       ;;
+#   esac
+# }
+#
+# Local network interface status helper (replace <iface> with host NIC):
+# iface_addr() {
+#   ip -br addr show dev '<iface>'
+# }
+#
+# Local stream viewer (read stream URI from protected env/vault, never inline):
+# media_stream() {
+#   if [[ -z "${MEDIA_STREAM_URI:-}" ]]; then
+#     printf 'media_stream: MEDIA_STREAM_URI is unset\n' >&2
+#     return 1
+#   fi
+#   mpv -- "${MEDIA_STREAM_URI}"
+# }
+#
+# Local directory shortcut (replace <work-dir> relative to $HOME):
+# work_dir() {
+#   cd -- "${HOME}/<work-dir>" || return 1
+# }
