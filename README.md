@@ -74,9 +74,9 @@ flowchart LR
 | `bashrc.d/custom.d/host_local.sh.example` | Reference template for untracked host-specific helpers | `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`, optional) |
 | `profile/profile` | Hardened POSIX `sh` base login profile for Linux hosts (designed on Debian 13 and Debian-based systems) | `$HOME/.profile` (`0600`, optional) |
 | `profile/profile.d/host_local.sh.example` | Reference POSIX `sh` template for untracked host-specific login settings | `$HOME/.profile.d/host_local.sh` (`0600`, optional) |
-| `bin/bash_k` | Native Bash L3 `bash-k` CLI executable | `$HOME/.local/bin/bash-k` (`0700`, optional) |
-| `lib/bash/` | `bash_k_store.sh` (`flock`/`jq` state) and `bash_k_render.sh` (compiler/gate) | `$HOME/.local/share/bash-k/lib/` (`0600`, optional) |
-| `man/bash-k.1` | Section-1 manual page (`groff -ww -T utf8 -man` clean) | `$HOME/.local/share/man/man1/bash-k.1` (`0600`, optional) |
+| `bash-k/bin/bash_k` | Native Bash L3 `bash-k` CLI executable | `$HOME/.local/bin/bash-k` (`0700`, optional) |
+| `bash-k/lib/bash/` | `bash_k_store.sh` (`flock`/`jq` state) and `bash_k_render.sh` (compiler/gate) | `$HOME/.local/share/bash-k/lib/` (`0600`, optional) |
+| `bash-k/man/bash-k.1` | Section-1 manual page (`groff -ww -T utf8 -man` clean) | `$HOME/.local/share/man/man1/bash-k.1` (`0600`, optional) |
 | `tests/` | `bats` test suites (`runtime.bats`, `store_compiler.bats`, `cli_e2e.bats`) | Development only (not copied to host) |
 
 ## Installation
@@ -166,10 +166,10 @@ fi
 ```bash
 mkdir -p -- "${HOME}/.local/bin" "${HOME}/.local/share/man/man1"
 install -d -m 0700 -- "${HOME}/.local/share/bash-k" "${HOME}/.local/share/bash-k/lib"
-install -m 0700 -- bin/bash_k "${HOME}/.local/bin/bash-k"
-install -m 0600 -- lib/bash/bash_k_render.sh lib/bash/bash_k_store.sh \
+install -m 0700 -- bash-k/bin/bash_k "${HOME}/.local/bin/bash-k"
+install -m 0600 -- bash-k/lib/bash/bash_k_render.sh bash-k/lib/bash/bash_k_store.sh \
   "${HOME}/.local/share/bash-k/lib/"
-install -m 0600 -- man/bash-k.1 "${HOME}/.local/share/man/man1/bash-k.1"
+install -m 0600 -- bash-k/man/bash-k.1 "${HOME}/.local/share/man/man1/bash-k.1"
 ```
 
 1. Optionally install the hardened POSIX `sh` base `$HOME/.profile` (designed on Debian 13 and Debian-based Linux systems). It stays silent for graphical and `SFTP`/`SCP` logins, guards against recursive re-entrancy, enforces `umask 077`, exports validated `XDG_*` directories and non-clobbering locale/editor/pager defaults (without fabricating `XDG_RUNTIME_DIR` or forcing `LC_ALL`), builds a sanitized deduplicated `PATH` free of `.` and relative segments, loads trust-checked `$HOME/.profile.d/*.sh` drop-ins, unsets internal `_prof_*` helpers, and hands off interactive GNU Bash login shells to `$HOME/.bashrc`. First check read-only for shadowing `$HOME/.bash_profile` or `$HOME/.bash_login` files and back up any prior `$HOME/.profile`:
@@ -276,7 +276,7 @@ bash-k rebuild
 bash-k doctor
 ```
 
-For full subcommand grammar, validation regexes, and option rules, consult [man/bash-k.1](man/bash-k.1) (`man bash-k`).
+For full subcommand grammar, validation regexes, and option rules, consult [bash-k/man/bash-k.1](bash-k/man/bash-k.1) (`man bash-k`).
 
 ## Configuration and CLI interfaces
 
@@ -330,13 +330,13 @@ All automated tests run strictly inside isolated temporary directories with over
 ```bash
 # Static Bash syntax and lint verification across all tracked Bash sources
 for f in bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh \
-  bashrc.d/custom.d/host_local.sh.example bin/bash_k lib/bash/*.sh \
+  bashrc.d/custom.d/host_local.sh.example bash-k/bin/bash_k bash-k/lib/bash/*.sh \
   tests/test_helper.bash; do
   bash --noprofile --norc -n "${f}"
 done
 shellcheck -s bash --severity=style \
   bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh \
-  bin/bash_k lib/bash/*.sh
+  bash-k/bin/bash_k bash-k/lib/bash/*.sh
 
 # Behavioral, fault-injection, and attach/detach E2E test suites
 bats tests/runtime.bats tests/store_compiler.bats tests/cli_e2e.bats
@@ -349,13 +349,13 @@ bash --noprofile --norc -n profile/profile.d/host_local.sh.example
 shellcheck -s sh --severity=style profile/profile profile/profile.d/host_local.sh.example
 
 # Section-1 manual page render verification (zero stderr warnings)
-groff -ww -T utf8 -man man/bash-k.1 >/dev/null
+groff -ww -T utf8 -man bash-k/man/bash-k.1 >/dev/null
 ```
 
 ## Documentation, contacts, and license
 
 - **Release history:** [CHANGELOG.md](CHANGELOG.md)
-- **CLI manual:** [man/bash-k.1](man/bash-k.1)
+- **CLI manual:** [bash-k/man/bash-k.1](bash-k/man/bash-k.1)
 - **Configuration templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example), [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example), [profile/profile](profile/profile), and [profile/profile.d/host_local.sh.example](profile/profile.d/host_local.sh.example)
 - **Maintainer and contact:** `Carlos HRG` (`Software Developer`, `SYSETUP.COM`). Report defects or enhancement proposals via the repository issue tracker on GitHub, and report security concerns privately to the maintainer.
 - **License:** `MIT` — see [LICENSE](LICENSE) for full copyright and permission terms (`Copyright (c) 2026 Carlos HRG (SYSETUP.COM)`).
