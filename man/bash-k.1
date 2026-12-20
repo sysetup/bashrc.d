@@ -379,6 +379,18 @@ for cached tool initialization hooks under
 (default:
 .IR $HOME/.cache/bashrc.d ).
 .TP
+.B XDG_DATA_HOME
+Fallback base directory searched for runtime libraries under
+.I $XDG_DATA_HOME/bash\-k/lib
+(default:
+.IR $HOME/.local/share/bash\-k/lib ).
+.TP
+.B BASH_K_STORE_LOCK_TIMEOUT
+Exclusive
+.B flock
+acquisition timeout in seconds (positive integer; defaults to
+.BR 10 ).
+.TP
 .B EDITOR
 Interactive editor command used by
 .B fn add
@@ -438,6 +450,16 @@ storing the v1 JSON registry, append\-only JSONL audit log, and exclusive
 .B flock
 lock file (or under
 .IR $XDG_STATE_HOME/bash\-k/ ).
+.TP
+.I $HOME/.local/share/bash\-k/lib/bash_k_render.sh
+.TQ
+.I $HOME/.local/share/bash\-k/lib/bash_k_store.sh
+Owner\-only Control Plane runtime libraries (directory mode
+.BR 0700 ,
+file mode
+.BR 0600 )
+resolved relative to the executable or under
+.IR $XDG_DATA_HOME/bash\-k/lib/ .
 .TP
 .I $HOME/.cache/bashrc.d/*.sh
 Read\-only cached tool initialization hooks inspected by
