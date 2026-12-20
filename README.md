@@ -10,11 +10,11 @@
 > Systems development company.
 ```
 
-[SYSETUP.COM](https://sysetup.com) · [Architecture](#architecture) · [Installation](#installation) · [Usage](#quickstart-and-usage) · [Configuration](#configuration-and-cli-interfaces) · [Verification](#development-and-verification) · [Documentation](#documentation-contacts-and-license)
+[SYSETUP.COM](https://sysetup.com) · [Architecture](#architecture) · [Installation](#installation) · [Usage](#quickstart-and-usage) · [Configuration](#configuration-and-cli-interfaces) · [Verification](#development-and-verification) · [Changelog](CHANGELOG.md) · [Documentation](#documentation-contacts-and-license)
 
 Modular GNU Bash configuration runtime (`.bashrc.d` v4) and decoupled transactional management CLI (`bash-k`) for single-user Linux workstations, designed and tested on Debian 13 (`trixie`) and Debian-based distributions (portable across Linux distributions with minor distribution-specific tweaks).
 
-- **Lifecycle status:** `pre-release` (release candidate `1.0.0`, pending operator cutover sign-off).
+- **Lifecycle status:** `active` (release `1.0.0` formalized `2026-12-20`; live host deployment remains manual operator copy).
 - **Intended readers:** Single-user Linux operators and software engineers running interactive GNU Bash `5.2+`.
 - **Scope boundary:** Governs native GNU Bash `5.2+` on Linux via manual copy deployment (designed on Debian 13 and Debian-based distributions, with minor tweaks between distributions such as package-manager shortcuts and distro binary names). Explicitly excludes Zsh/Fish, multi-user profiles, TUI frameworks, prompt animations, secret vaults, and automatic edits to `$HOME/.bashrc`.
 
@@ -323,6 +323,7 @@ groff -ww -T utf8 -man man/bash-k.1 >/dev/null
 
 ## Documentation, contacts, and license
 
+- **Release history:** [CHANGELOG.md](CHANGELOG.md)
 - **CLI manual:** [man/bash-k.1](man/bash-k.1)
 - **Configuration templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example) and [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example)
 - **Maintainer and contact:** `Carlos HRG` (`Software Developer`, `SYSETUP.COM`). Report defects or enhancement proposals via the repository issue tracker on GitHub, and report security concerns privately to the maintainer.

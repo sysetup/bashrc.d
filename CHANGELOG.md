@@ -1,0 +1,30 @@
+# Changelog
+
+Cumulative change history for the `dot-bashrc` repository (standalone `.bashrc.d` v4 interactive GNU Bash runtime and decoupled `bash-k` management CLI for single-user Linux workstations, designed on Debian 13 and Debian-based distributions with minor distribution-specific tweaks), maintained for operators, developers, and maintainers.
+
+- **Included components and release line:** `bashrc.d/` Data Plane, `bin/bash_k`, `lib/bash/bash_k_{store,render}.sh`, `man/bash-k.1`, `README.md`, and `LICENSE`.
+- **History boundary:** Covers all tracked repository history from the initial baseline skeleton (`2026-12-19`) forward.
+- **Versioning policy:** `MAJOR.MINOR.PATCH` Git release tags starting at `1.0.0`, organized by Keep a Changelog 1.1.0 categories (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`).
+
+## 1.0.0 - 2026-12-20
+
+### Added
+
+- Standalone `.bashrc.d` v4 interactive GNU Bash runtime (`bashrc.d/loader.sh`, `bashrc.d/lib/{safe_source,config,cache}.sh`, 13 core modules under `bashrc.d/modules/`, `bashrc.d/config.conf.example`, and `bashrc.d/custom.d/host_local.sh.example`) operating independently of `bash-k`, `jq`, and `flock`.
+- Decoupled transactional `bash-k` L3 management CLI (`bin/bash_k`), `flock`/`jq` state store (`lib/bash/bash_k_store.sh`), deterministic syntax-gated compiler and config renderer (`lib/bash/bash_k_render.sh`), and section-1 manual (`man/bash-k.1`) supporting `alias`, `fn`, `banner`, `theme`, `prompt`, `mod`, `rebuild`, `history`, `rollback`, `status`, `list`, and `doctor`.
+- Isolated `bats` development test suites (`tests/test_helper.bash`, `tests/runtime.bats`, `tests/store_compiler.bats`, `tests/cli_e2e.bats`), repository `README.md`, `.gitignore`, and `MIT` `LICENSE`.
+
+### Changed
+
+- Standardized core directory size listing shortcut on lowercase `lsize` in `bashrc.d/modules/files.sh` so 100% of tracked Bash sources comply with strict lowercase function naming (`lS` remains available at runtime through `bash-k alias add`).
+- Implemented idempotent re-sourcing in `bashrc.d/loader.sh` paired with the guarded `reload [--force]` function (`jobs -p` check followed by `exec bash` or `exec bash -l`).
+
+### Security
+
+- Enforced strict non-executing `UTF-8`/`LF` `KEY=value` parsing (`bashrc.d/lib/config.sh`), runtime file-trust checks (`bashrc.d/lib/safe_source.sh`), `umask 077` atomic `flock`/`jq --arg` commits gated by `bash --noprofile --norc -n`, `--` option terminators, HTTPS-only `myip --run`, and zero hardcoded secrets or user home paths.
+- Eliminated Bash 5.2 indirect `[[ -v ... ]]` associative-array subscript expansion in `safe_source.sh`, `config.sh`, and `bash_k_render.sh`, and extended `loader.sh` bootstrap permission verification (`mode & 022 == 0`) to `.bashrc.d` and `.bashrc.d/lib` before sourcing `safe_source.sh`.
+
+## Sources and coverage limits
+
+- **Authoritative sources:** Repository Git commit history and tag `v1.0.0`; [README.md](README.md); [man/bash-k.1](man/bash-k.1).
+- **Verification and release boundary:** Repository release `1.0.0` passed static Bash syntax and lint verification (`bash --noprofile --norc -n`, `shellcheck`), `groff -ww -T utf8 -man` (`0` warnings), Markdown lint checks, and the static security/portability audit (`0` secret or hardcoded-path matches). This changelog records repository history only and does not assert live host installation or cutover, which remains a separate manual operator copy step.
