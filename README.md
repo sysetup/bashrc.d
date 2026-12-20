@@ -60,7 +60,7 @@ flowchart LR
 ```
 
 - **State and audit contract:** `bash-k` stores managed aliases and functions in `$HOME/.local/state/bash-k/registry.json` (`schema_version: 1`) and appends canonical single-line JSON events (`id`, `ts`, `op`, `kind`, `name`, `before`, `after`, `registry_sha256`) to `audit.jsonl` under an exclusive `flock` (`state.lock`, `umask 077`). Because each entry captures pre- and post-change payloads, `bash-k rebuild` regenerates `managed.d/{aliases,functions}.sh` deterministically and `bash-k rollback <id|last>` restores prior state via a new audited commit without truncating history.
-- **Security and trust boundaries:** `.bashrc.d` treats `config.conf` strictly as non-executable data, verifies regular-file status, ownership, and non-group/world-writable modes before sourcing runtime or cached scripts, guards interactive helpers with `--` option terminators, and keeps host-local extensions (`custom.d/host_local.sh`) and secrets strictly outside tracked repository files.
+- **Security and trust boundaries:** `.bashrc.d` treats `config.conf` strictly as non-executable data, verifies regular-file status, ownership, and non-group/world-writable modes before sourcing runtime or cached scripts, guards interactive helpers with `--` option terminators, and keeps host-local extensions (`custom.d/host_local.sh`, `.profile.d/host_local.sh`) and secrets strictly outside tracked repository files.
 
 ## Repository layout
 
@@ -72,6 +72,8 @@ flowchart LR
 | `bashrc.d/modules/` | 13 core modules (`shellopts` through `tools`) loaded by `MODULES_ENABLED` | `$HOME/.bashrc.d/modules/*.sh` (`0600`) |
 | `bashrc.d/managed.d/` | Empty placeholder in Git; populated exclusively by `bash-k` | `$HOME/.bashrc.d/managed.d/` (`0700`) |
 | `bashrc.d/custom.d/host_local.sh.example` | Reference template for untracked host-specific helpers | `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`, optional) |
+| `profile/profile` | Hardened POSIX `sh` base login profile for Linux hosts (designed on Debian 13 and Debian-based systems) | `$HOME/.profile` (`0600`, optional) |
+| `profile/profile.d/host_local.sh.example` | Reference POSIX `sh` template for untracked host-specific login settings | `$HOME/.profile.d/host_local.sh` (`0600`, optional) |
 | `bin/bash_k` | Native Bash L3 `bash-k` CLI executable | `$HOME/.local/bin/bash-k` (`0700`, optional) |
 | `lib/bash/` | `bash_k_store.sh` (`flock`/`jq` state) and `bash_k_render.sh` (compiler/gate) | `$HOME/.local/share/bash-k/lib/` (`0600`, optional) |
 | `man/bash-k.1` | Section-1 manual page (`groff -ww -T utf8 -man` clean) | `$HOME/.local/share/man/man1/bash-k.1` (`0600`, optional) |
@@ -168,6 +170,24 @@ install -m 0600 -- lib/bash/bash_k_render.sh lib/bash/bash_k_store.sh \
 install -m 0600 -- man/bash-k.1 "${HOME}/.local/share/man/man1/bash-k.1"
 ```
 
+1. Optionally install the hardened POSIX `sh` base `$HOME/.profile` (designed on Debian 13 and Debian-based Linux systems). It stays silent for graphical and `SFTP`/`SCP` logins, guards against recursive re-entrancy, enforces `umask 077`, exports validated `XDG_*` directories and non-clobbering locale/editor/pager defaults (without fabricating `XDG_RUNTIME_DIR` or forcing `LC_ALL`), builds a sanitized deduplicated `PATH` free of `.` and relative segments, loads trust-checked `$HOME/.profile.d/*.sh` drop-ins, unsets internal `_prof_*` helpers, and hands off interactive GNU Bash login shells to `$HOME/.bashrc`. First check read-only for shadowing `$HOME/.bash_profile` or `$HOME/.bash_login` files and back up any prior `$HOME/.profile`:
+
+```bash
+# 1. Check for shadowing login files and back up any existing ~/.profile
+ls -la -- "${HOME}/.profile" "${HOME}/.bash_profile" "${HOME}/.bash_login" 2>/dev/null || true
+if [[ -f "${HOME}/.profile" ]]; then
+  ts="$(date +%Y%m%d-%H%M%S)"
+  install -d -m 0700 -- "${HOME}/.profile-backup-${ts}"
+  install -m 0600 -- "${HOME}/.profile" "${HOME}/.profile-backup-${ts}/profile"
+fi
+
+# 2. Copy base profile and optional host-local drop-in template (owner-only modes)
+install -m 0600 -- profile/profile "${HOME}/.profile"
+install -d -m 0700 -- "${HOME}/.profile.d"
+install -m 0600 -- profile/profile.d/host_local.sh.example \
+  "${HOME}/.profile.d/host_local.sh.example"
+```
+
 ### Shell hook and verification
 
 Add the single opt-in hook below to `$HOME/.bashrc`:
@@ -209,6 +229,8 @@ if [[ -d "${backup_dir}" ]]; then
     fi
 fi
 ```
+
+- **Rollback optional `$HOME/.profile`:** Restore `${HOME}/.profile-backup-<timestamp>/profile` to `${HOME}/.profile` (`0600`) when reverting to a previously backed-up login profile.
 
 ## Quickstart and usage
 
@@ -317,6 +339,13 @@ shellcheck -s bash --severity=style \
 # Behavioral, fault-injection, and attach/detach E2E test suites
 bats tests/runtime.bats tests/store_compiler.bats tests/cli_e2e.bats
 
+# Syntax and POSIX lint verification for base .profile and template
+dash -n profile/profile
+dash -n profile/profile.d/host_local.sh.example
+bash --noprofile --norc -n profile/profile
+bash --noprofile --norc -n profile/profile.d/host_local.sh.example
+shellcheck -s sh --severity=style profile/profile profile/profile.d/host_local.sh.example
+
 # Section-1 manual page render verification (zero stderr warnings)
 groff -ww -T utf8 -man man/bash-k.1 >/dev/null
 ```
@@ -325,6 +354,6 @@ groff -ww -T utf8 -man man/bash-k.1 >/dev/null
 
 - **Release history:** [CHANGELOG.md](CHANGELOG.md)
 - **CLI manual:** [man/bash-k.1](man/bash-k.1)
-- **Configuration templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example) and [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example)
+- **Configuration templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example), [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example), [profile/profile](profile/profile), and [profile/profile.d/host_local.sh.example](profile/profile.d/host_local.sh.example)
 - **Maintainer and contact:** `Carlos HRG` (`Software Developer`, `SYSETUP.COM`). Report defects or enhancement proposals via the repository issue tracker on GitHub, and report security concerns privately to the maintainer.
 - **License:** `MIT` — see [LICENSE](LICENSE) for full copyright and permission terms (`Copyright (c) 2026 Carlos HRG (SYSETUP.COM)`).

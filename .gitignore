@@ -5,6 +5,7 @@
 bashrc.d/config.conf
 bashrc.d/managed.d/*.sh
 bashrc.d/custom.d/*.sh
+profile/profile.d/*.sh
 
 # Editor and OS artifacts
 *.swp

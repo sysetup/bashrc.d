@@ -2,9 +2,16 @@
 
 Cumulative change history for the `dot-bashrc` repository (standalone `.bashrc.d` v4 interactive GNU Bash runtime and decoupled `bash-k` management CLI for single-user Linux workstations, designed on Debian 13 and Debian-based distributions with minor distribution-specific tweaks), maintained for operators, developers, and maintainers.
 
-- **Included components and release line:** `bashrc.d/` Data Plane, `bin/bash_k`, `lib/bash/bash_k_{store,render}.sh`, `man/bash-k.1`, `README.md`, and `LICENSE`.
+- **Included components and release line:** `bashrc.d/` Data Plane, `bin/bash_k`, `lib/bash/bash_k_{store,render}.sh`, `man/bash-k.1`, `profile/` POSIX login baseline (pending post-`1.0.0`), `README.md`, and `LICENSE`.
 - **History boundary:** Covers all tracked repository history from the initial baseline skeleton (`2026-12-19`) forward.
 - **Versioning policy:** `MAJOR.MINOR.PATCH` Git release tags starting at `1.0.0`, organized by Keep a Changelog 1.1.0 categories (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`).
+
+## Unreleased
+
+### Added
+
+- Complete hardened POSIX `sh` (`dash`-compatible) base login profile (`profile/profile`) for Linux workstations and hosts (designed on Debian 13 and Debian-based distributions) implementing silent non-interactive execution, `umask 077`, validated `XDG` Base Directory exports, sanitized deduplicated existence-gated `PATH`, non-clobbering locale/editor/pager defaults, trust-checked `$HOME/.profile.d/*.sh` drop-in loading, clean namespace teardown, and guarded interactive GNU Bash handoff.
+- Host-local POSIX login extension template (`profile/profile.d/host_local.sh.example`), `.gitignore` rule for local `profile/profile.d/*.sh`, and manual installation, backup/rollback, and static verification instructions in `README.md`.
 
 ## 1.0.0 - 2026-12-20
 
