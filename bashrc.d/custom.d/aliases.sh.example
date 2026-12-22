@@ -1,0 +1,40 @@
+#!/bin/bash
+# aliases.sh.example - Version 1.0.0
+# Created: 2026-12-22
+# Neutral template for user-defined interactive shortcuts copied to
+# $HOME/.bashrc.d/custom.d/aliases.sh and sourced by loader.sh.
+#
+# Usage:
+#   Copy to $HOME/.bashrc.d/custom.d/aliases.sh (mode 0600) and uncomment or
+#   adapt only the interactive shortcuts you need.
+#
+# Features:
+#   - Demonstrates safe interactive guard and minimal GNU/POSIX shortcuts
+#   - Documents preferring shell functions whenever arguments or checks apply
+#   - Ships disabled by default with zero personal or third-party coupling
+#
+# Author: Carlos HRG
+# Role: Software Developer
+# Organization: SYSETUP.COM
+# License: MIT
+
+# Guard against accidental non-interactive sourcing:
+# case "$-" in
+#   *i*) ;;
+#   *) return 0 ;;
+# esac
+#
+# Prefer shell functions (see functions.sh.example) over alias whenever a
+# shortcut takes arguments, needs '--' option termination, or checks status.
+#
+# Long directory listing with human-readable sizes:
+# alias ll='ls -lah --color=auto'
+#
+# Show dotfiles excluding '.' and '..':
+# alias la='ls -A --color=auto'
+#
+# Enable automatic color highlighting on grep output:
+# alias grep='grep --color=auto'
+#
+# Human-readable filesystem disk usage:
+# alias dfh='df -h'

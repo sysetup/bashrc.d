@@ -1,0 +1,55 @@
+#!/bin/bash
+# banner.sh.example - Version 1.0.0
+# Created: 2026-12-22
+# Autonomous optional startup banner template copied to
+# $HOME/.bashrc.d/custom.d/banner.sh with zero config.conf coupling.
+#
+# Usage:
+#   Copy to $HOME/.bashrc.d/custom.d/banner.sh (mode 0600), set
+#   BANNER_ENABLED='true', and customize local BANNER_* settings below.
+#
+# Features:
+#   - Disabled by default (BANNER_ENABLED='false') with local-only settings
+#   - Uses optional figlet with automatic plain-text printf fallback
+#   - Optionally consumes THEME_ANSI_PRIMARY, THEME_ANSI_SECONDARY, THEME_ANSI_RESET
+#
+# Author: Carlos HRG
+# Role: Software Developer
+# Organization: SYSETUP.COM
+# License: MIT
+
+case "$-" in
+  *i*) ;;
+  *) return 0 ;;
+esac
+
+# Configuration
+# Editable local banner settings (zero config.conf dependency).
+BANNER_ENABLED='false'
+BANNER_LOGO='bash'
+BANNER_MESSAGE=''
+BANNER_FONT='smslant'
+
+# Purpose: Render local interactive startup banner when BANNER_ENABLED is true.
+# In: none; Out: stdout; Status: 0.
+# Globals: reads BANNER_ENABLED, BANNER_LOGO, BANNER_MESSAGE, BANNER_FONT, optional THEME_ANSI_*; Prereqs: optional figlet; Effects: writes banner to stdout.
+banner_render() {
+  local logo="${BANNER_LOGO:-bash}" message="${BANNER_MESSAGE:-}" font="${BANNER_FONT:-smslant}"
+  local c_primary="${THEME_ANSI_PRIMARY:-}" c_secondary="${THEME_ANSI_SECONDARY:-}" c_reset="${THEME_ANSI_RESET:-}"
+  if [[ "${BANNER_ENABLED:-false}" != 'true' ]]; then
+    return 0
+  fi
+  if command -v 'figlet' >/dev/null 2>&1; then
+    printf '%s' "${c_primary}"
+    figlet -f "${font}" -- "${logo}" 2>/dev/null || printf '%s\n' "${logo}"
+    printf '%s' "${c_primary:+${c_reset}}"
+  else
+    printf '%s%s%s\n' "${c_primary}" "${logo}" "${c_primary:+${c_reset}}"
+  fi
+  if [[ -n "${message}" ]]; then
+    printf '%s%s%s\n' "${c_secondary}" "${message}" "${c_secondary:+${c_reset}}"
+  fi
+  printf '\n'
+}
+
+banner_render

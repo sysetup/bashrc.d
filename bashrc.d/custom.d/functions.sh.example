@@ -1,0 +1,55 @@
+#!/bin/bash
+# functions.sh.example - Version 1.0.0
+# Created: 2026-12-22
+# Neutral template for user-defined interactive Bash functions copied to
+# $HOME/.bashrc.d/custom.d/functions.sh and sourced by loader.sh.
+#
+# Usage:
+#   Copy to $HOME/.bashrc.d/custom.d/functions.sh (mode 0600) and adapt or
+#   remove helpers to match your interactive workflow.
+#
+# Features:
+#   - Provides minimal interactive terminal-clear (c) and directory (mkcd, up) helpers
+#   - Guards against non-interactive sourcing and validates input arguments
+#   - Uses native builtins and POSIX coreutils with explicit '--' safety
+#
+# Author: Carlos HRG
+# Role: Software Developer
+# Organization: SYSETUP.COM
+# License: MIT
+
+case "$-" in
+  *i*) ;;
+  *) return 0 ;;
+esac
+
+# Purpose: Clear the active interactive terminal screen.
+# In: none; Out: terminal control sequence; Status: clear exit status. Globals: none; Prereqs: clear; Effects: clears terminal.
+c() {
+  clear
+}
+
+# Purpose: Create a directory path and change into it safely.
+# In: dir path; Out: stderr on usage error; Status: 0 ok, 1 fail, 2 usage. Globals: none; Prereqs: mkdir; Effects: creates dir, changes PWD.
+mkcd() {
+  if (( $# != 1 )) || [[ -z "$1" ]]; then
+    printf 'mkcd: usage: mkcd <directory>\n' >&2
+    return 2
+  fi
+  mkdir -p -- "$1" && cd -- "$1" || return 1
+}
+
+# Purpose: Move up N parent directories (default 1).
+# In: optional positive integer count; Out: stderr on invalid count; Status: 0 ok, 1 fail, 2 usage. Globals: none; Prereqs: none; Effects: changes PWD.
+up() {
+  local count="${1:-1}" target='' step=0
+  if (( $# > 1 )) || [[ ! "${count}" =~ ^[1-9][0-9]*$ ]]; then
+    printf 'up: usage: up [positive-integer]\n' >&2
+    return 2
+  fi
+  while (( step < count )); do
+    target+='../'
+    step=$(( step + 1 ))
+  done
+  cd -- "${target}" || return 1
+}

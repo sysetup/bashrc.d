@@ -1,0 +1,23 @@
+# .bashrc.d semantic color palette template.
+# Copy to $HOME/.bashrc.d/custom.d/color_palettes/<name>.conf (mode 0600)
+# and set THEME=<name> in $HOME/.bashrc.d/config.conf.
+# Grammar: UTF-8/LF KEY=value, blank lines, and whole-line # comments only.
+# Values are raw ANSI SGR codes matching ^[0-9;]*$ (empty disables a slot).
+
+# Primary foreground (e.g. username, banner headline)
+PRIMARY=1;37
+
+# Secondary foreground (e.g. hostname, banner subtitle)
+SECONDARY=0;37
+
+# Accent foreground (e.g. working directory, highlighted segment)
+ACCENT=2;37
+
+# Muted foreground (e.g. separators, frames, punctuation)
+MUTED=0;37
+
+# Context foreground (e.g. chroot, environment indicators)
+CONTEXT=0;37
+
+# Error or alert foreground (e.g. non-zero status indicator)
+ERROR=1;37

@@ -1,0 +1,31 @@
+#!/bin/bash
+# twoline.sh.example - Version 1.0.0
+# Created: 2026-12-22
+# Neutral two-line reference prompt style copied to
+# $HOME/.bashrc.d/custom.d/prompt_styles/twoline.sh and loaded by prompt.sh.
+#
+# Usage:
+#   Copy to $HOME/.bashrc.d/custom.d/prompt_styles/twoline.sh (mode 0600)
+#   and set PROMPT_STYLE=twoline in $HOME/.bashrc.d/config.conf.
+#
+# Features:
+#   - Implements prompt_style_render with zero side effects on source
+#   - Consumes strictly THEME_PS1_* semantic variables with zero hardcoded SGR
+#   - Degrades cleanly to plain ASCII/Unicode layout when THEME=0 or dumb TERM
+#
+# Author: Carlos HRG
+# Role: Software Developer
+# Organization: SYSETUP.COM
+# License: MIT
+
+# Purpose: Render neutral two-line interactive PS1 using THEME_PS1_* slots.
+# In: none; Out: none; Status: 0.
+# Globals: reads THEME_PS1_*, writes PS1; Prereqs: optional theme.sh; Effects: updates PS1.
+prompt_style_render() {
+  local d='$' prompt_chroot=''
+  local c_primary="${THEME_PS1_PRIMARY:-}" c_secondary="${THEME_PS1_SECONDARY:-}"
+  local c_accent="${THEME_PS1_ACCENT:-}" c_muted="${THEME_PS1_MUTED:-}"
+  local c_context="${THEME_PS1_CONTEXT:-}" c_reset="${THEME_PS1_RESET:-}"
+  prompt_chroot="${d}{debian_chroot:+(${d}debian_chroot)}"
+  PS1="${c_muted}┌──[${c_context}${prompt_chroot}${c_muted}${c_primary}\\u${c_muted}@${c_secondary}\\h${c_muted}]─[${c_accent}\\W${c_muted}]\\n${c_muted}└──╼➤${c_reset} "
+}
