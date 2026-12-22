@@ -1,8 +1,8 @@
 #!/bin/bash
-# loader.sh - Version 1.0.0
+# loader.sh - Version 2.0.0
 # Created: 2026-12-19
-# Single interactive entrypoint for .bashrc.d v4 orchestrating trust checks,
-# non-executing config parsing, core modules, managed.d, and custom.d.
+# Single interactive entrypoint for .bashrc.d orchestrating trust checks,
+# non-executing config parsing, nuclear core modules, and custom.d.
 #
 # Usage:
 #   . "${HOME}/.bashrc.d/loader.sh"
@@ -57,25 +57,27 @@ if [[ "${_bashrc_d_ok}" == 'true' ]]; then
   else
     _bashrc_d_cache=''
   fi
-  safe_source_preload_modes \
-    "${_bashrc_d_root}" \
-    "${_bashrc_d_root}/lib" \
-    "${_bashrc_d_root}/modules" \
-    "${_bashrc_d_root}/managed.d" \
-    "${_bashrc_d_root}/custom.d" \
-    "${_bashrc_d_root}/config.conf" \
-    "${_bashrc_d_root}/lib/config.sh" \
-    "${_bashrc_d_root}/lib/cache.sh" \
-    "${_bashrc_d_root}/modules"/*.sh \
-    "${_bashrc_d_root}/managed.d"/*.sh \
-    "${_bashrc_d_root}/custom.d"/*.sh \
-    "${_bashrc_d_cache}" \
-    "${_bashrc_d_cache:+${_bashrc_d_cache}/zoxide.sh}" \
-    "${_bashrc_d_cache:+${_bashrc_d_cache}/direnv.sh}" \
-    /usr/share/bash-completion/bash_completion \
-    /etc/bash_completion \
-    /usr/share/doc/fzf/examples/key-bindings.bash \
-    /usr/share/doc/fzf/examples/completion.bash
+  _bashrc_d_preload=(
+    "${_bashrc_d_root}"
+    "${_bashrc_d_root}/lib"
+    "${_bashrc_d_root}/modules"
+    "${_bashrc_d_root}/custom.d"
+    "${_bashrc_d_root}/custom.d/color_palettes"
+    "${_bashrc_d_root}/custom.d/prompt_styles"
+    "${_bashrc_d_root}/config.conf"
+    "${_bashrc_d_root}/lib/config.sh"
+    "${_bashrc_d_root}/lib/cache.sh"
+    "${_bashrc_d_root}/modules"/*.sh
+    "${_bashrc_d_root}/custom.d"/*.sh
+    "${_bashrc_d_root}/custom.d/color_palettes"/*.conf
+    "${_bashrc_d_root}/custom.d/prompt_styles"/*.sh
+    /usr/share/bash-completion/bash_completion
+    /etc/bash_completion
+  )
+  if [[ -n "${_bashrc_d_cache}" ]]; then
+    _bashrc_d_preload+=("${_bashrc_d_cache}" "${_bashrc_d_cache}"/*.sh)
+  fi
+  safe_source_preload_modes "${_bashrc_d_preload[@]}"
 
   if safe_source_check "${_bashrc_d_root}/lib/config.sh" "${_bashrc_d_root}"; then
     builtin 'source' "${_bashrc_d_root}/lib/config.sh"
@@ -103,17 +105,15 @@ if [[ "${_bashrc_d_ok}" == 'true' ]]; then
         fi
       done
     fi
-    for _bashrc_d_dir in "${_bashrc_d_root}/managed.d" "${_bashrc_d_root}/custom.d"; do
-      if [[ -L "${_bashrc_d_dir}" ]]; then
-        printf 'bashrc.d: skipped unsafe dir: %s (symlink forbidden)\n' "${_bashrc_d_dir}" >&2
-        continue
-      fi
-      [[ -d "${_bashrc_d_dir}" && -O "${_bashrc_d_dir}" ]] || continue
+    _bashrc_d_dir="${_bashrc_d_root}/custom.d"
+    if [[ -L "${_bashrc_d_dir}" ]]; then
+      printf 'bashrc.d: skipped unsafe dir: %s (symlink forbidden)\n' "${_bashrc_d_dir}" >&2
+    elif [[ -d "${_bashrc_d_dir}" && -O "${_bashrc_d_dir}" ]]; then
       for _bashrc_d_file in "${_bashrc_d_dir}"/*.sh; do
         [[ -e "${_bashrc_d_file}" || -L "${_bashrc_d_file}" ]] || continue
         safe_source_check "${_bashrc_d_file}" "${_bashrc_d_root}" && builtin 'source' "${_bashrc_d_file}"
       done
-    done
+    fi
   fi
   safe_source_clear_cache
 elif [[ -n "${_bashrc_d_root}" ]]; then
@@ -122,5 +122,5 @@ fi
 
 unset -v _BASHRC_D_LOADING _bashrc_d_src _bashrc_d_dir _bashrc_d_root \
   _bashrc_d_safe _bashrc_d_ok _bashrc_d_mode _bashrc_d_conf _bashrc_d_cache \
-  _bashrc_d_mods _bashrc_d_mod_list _bashrc_d_mod _bashrc_d_file
+  _bashrc_d_preload _bashrc_d_mods _bashrc_d_mod_list _bashrc_d_mod _bashrc_d_file
 return 0
