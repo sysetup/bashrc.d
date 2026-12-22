@@ -10,13 +10,13 @@
 > Systems development company.
 ```
 
-[SYSETUP.COM](https://sysetup.com) · [Architecture](#architecture) · [Installation](#installation) · [Usage](#quickstart-and-usage) · [Configuration](#configuration-and-cli-interfaces) · [Verification](#development-and-verification) · [Changelog](CHANGELOG.md) · [Documentation](#documentation-contacts-and-license)
+[SYSETUP.COM](https://sysetup.com) · [Architecture](#architecture) · [Installation](#installation) · [Usage](#core-modules-and-usage) · [Configuration](#configuration-and-extension-contracts) · [Verification](#development-and-verification) · [Changelog](CHANGELOG.md) · [Documentation](#documentation-contacts-and-license)
 
-Modular GNU Bash configuration runtime (`.bashrc.d` v4) and decoupled transactional management CLI (`bash-k`) for single-user Linux workstations, designed and tested on Debian 13 (`trixie`) and Debian-based distributions (portable across Linux distributions with minor distribution-specific tweaks).
+Standalone modular GNU Bash interactive runtime (`bashrc.d/`) and optional hardened POSIX `sh` login baseline (`profile/`) for single-user Linux workstations, designed and verified on Debian 13 (`trixie`) and Debian-based distributions (portable across Linux distributions with minor distribution-specific tweaks).
 
-- **Lifecycle status:** `active` (release `1.0.0` formalized `2026-12-20`; live host deployment remains manual operator copy).
+- **Lifecycle status:** `active` (release `1.0.0` formalized `2026-12-20`; post-`1.0.0` core decoupling pending next release; live host deployment remains manual operator copy). Development of the optional `bash-k` CLI is paused; the CLI and prior test suites remain preserved intact under `bash-k/` and `tests/` on Git branch `paused/bash-k` and in their initial layout on release tag `v1.0.0`.
 - **Intended readers:** Single-user Linux operators and software engineers running interactive GNU Bash `5.2+`.
-- **Scope boundary:** Governs native GNU Bash `5.2+` on Linux via manual copy deployment (designed on Debian 13 and Debian-based distributions, with minor tweaks between distributions such as package-manager shortcuts and distro binary names). Explicitly excludes Zsh/Fish, multi-user profiles, TUI frameworks, prompt animations, secret vaults, and automatic edits to `$HOME/.bashrc`.
+- **Scope boundary:** Governs strictly the generic GNU Bash `5.2+` interactive core runtime (`bashrc.d/`) and optional POSIX `sh` login baseline (`profile/`) via manual copy deployment. Explicitly excludes personal shortcut stacks, third-party tool bundles, Zsh/Fish, multi-user profiles, TUI frameworks, prompt animations, secret vaults, and automatic edits to `$HOME/.bashrc` or `$HOME/.profile`.
 
 ## Contents
 
@@ -24,60 +24,58 @@ Modular GNU Bash configuration runtime (`.bashrc.d` v4) and decoupled transactio
 - [Architecture](#architecture)
 - [Repository layout](#repository-layout)
 - [Installation](#installation)
-- [Quickstart and usage](#quickstart-and-usage)
-- [Configuration and CLI interfaces](#configuration-and-cli-interfaces)
+- [Core modules and usage](#core-modules-and-usage)
+- [Configuration and extension contracts](#configuration-and-extension-contracts)
 - [Development and verification](#development-and-verification)
 - [Documentation, contacts, and license](#documentation-contacts-and-license)
 
 ## Capabilities and design highlights
 
-- **Strict two-plane decoupling:** `.bashrc.d` v4 operates at full capability without `bash-k`, `jq`, or `flock`. Installing or removing `bash-k` never breaks interactive shells or previously compiled operational files.
-- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` with key and value allowlists, rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
-- **Runtime file-trust enforcement:** `bashrc.d/lib/safe_source.sh` verifies regular non-symlink status, root containment, owner match (`-O`), and non-group/world-writable permissions (`mode & 022 == 0`) before sourcing core, managed, custom, or cached files.
-- **Transactional atomic compilation:** `bash-k` acquires an exclusive `flock`, updates `registry.json` with `jq --arg`, compiles `managed.d/{aliases,functions}.sh` deterministically from scratch, gates output with `bash --noprofile --norc -n`, commits via atomic `mv` (`0600`), and appends an immutable record to `audit.jsonl`.
-- **Fast cached and lazy tool hooks:** `zoxide` and `direnv` initialization hooks cache under `$XDG_CACHE_HOME/bashrc.d/` keyed by binary path, mtime, and size; heavy tools (`nvm`, `thefuck`) lazy-load on first call; all optional CLI integrations degrade silently when absent.
-- **Idempotent reload and clean state:** `loader.sh` exits immediately on non-interactive shells, preserves caller options (`set`, `shopt`, `PWD`, `IFS`, `$?`), supports repeated re-sourcing, and pairs with `reload` (background-job check plus `exec bash`).
+- **Decoupled nuclear runtime core:** Ships strictly `6` core Bash logistics modules (`shellopts`, `history`, `completion`, `theme`, `prompt`, `system`) and `3` passive runtime libraries (`safe_source.sh`, `config.sh`, `cache.sh`), free of personal shortcuts and hardcoded third-party tool hooks.
+- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` against a 4-key allowlist (`EDITOR`, `THEME`, `PROMPT_STYLE`, `MODULES_ENABLED`), rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
+- **Runtime file-trust enforcement:** `bashrc.d/lib/safe_source.sh` verifies regular non-symlink status, root containment, owner match (`-O`), and non-group/world-writable permissions (`mode & 022 == 0`) with single-fork batch `stat` mode preloading before sourcing runtime scripts, palettes, prompt styles, or cached hooks.
+- **Orthogonal theme and prompt interfaces:** `modules/theme.sh` parses `custom.d/color_palettes/<name>.conf` as non-executing `KEY=SGR` data and publishes `THEME_PS1_*` and `THEME_ANSI_*` variables; `modules/prompt.sh` dynamically loads `custom.d/prompt_styles/<name>.sh` (`prompt_style_render`) with zero hardcoded ANSI color codes.
+- **Generic init-hook cache utility:** `bashrc.d/lib/cache.sh` exposes `cache_ensure_hook` so user-owned scripts in `custom.d/` can cache syntax-checked (`bash -n`) mode-`0600` tool initialization scripts under `$XDG_CACHE_HOME/bashrc.d/` keyed by binary path, mtime, and size without coupling core to any third-party tool.
+- **Idempotent reload and hardened POSIX login baseline:** `loader.sh` exits silently on non-interactive shells, preserves caller shell state, supports repeated re-sourcing, and pairs with `reload [--force]` (`jobs -p` check plus `exec bash` / `exec bash -l`); optional `profile/profile` delivers a silent `dash`-compatible login profile with `umask 077`, validated `XDG_*` variables, sanitized `PATH`, and trust-checked `$HOME/.profile.d/*.sh` drop-ins.
 
 ## Architecture
 
-`.bashrc.d` v4 (Data Plane) and `bash-k` (Control Plane) interact exclusively through a shared filesystem contract. `bash-k` owns `$HOME/.local/state/bash-k/` and `$HOME/.bashrc.d/managed.d/`; it atomically updates `config.conf` and never touches `$HOME/.bashrc`, `modules/`, or `custom.d/`.
+`bashrc.d/` separates passive runtime libraries (`lib/`), active nuclear core modules (`modules/`), and the manual user extension surface (`custom.d/`). All user-owned aliases, functions, third-party tool integrations, color palettes, prompt styles, and optional banners live strictly under `custom.d/` and stay isolated from tracked core files.
 
 ```mermaid
 flowchart LR
     Operator["Operator / Terminal"] --> Bashrc["~/.bashrc Opt-In Hook"]
-    Operator --> Cli["Control Plane: bash-k"]
-    Bashrc --> Loader["Data Plane: ~/.bashrc.d/loader.sh"]
-    Loader --> Conf["config.conf (KEY=value)"]
-    Loader --> Core["modules/*.sh (immutable core)"]
-    Loader --> Managed["managed.d/*.sh (compiled)"]
-    Loader --> Custom["custom.d/*.sh (user-owned)"]
-    Loader --> Cache["~/.cache/bashrc.d/ (hook cache)"]
-    Cli --> Lock["flock state.lock"]
-    Lock --> State["~/.local/state/bash-k/ (registry.json + audit.jsonl)"]
-    State --> Gate["Fail-Closed Gate (bash -n + parser)"]
-    Gate --> Managed
-    Gate --> Conf
+    Bashrc --> Loader["~/.bashrc.d/loader.sh"]
+    Loader --> Lib["lib/{safe_source,config,cache}.sh"]
+    Loader --> Conf["config.conf (4-key KEY=value)"]
+    Loader --> Core["modules/*.sh (6 nuclear modules)"]
+    Loader --> Custom["custom.d/*.sh (user-owned scripts)"]
+    Core --> Palettes["custom.d/color_palettes/*.conf"]
+    Core --> Prompts["custom.d/prompt_styles/*.sh"]
+    Custom --> Cache["~/.cache/bashrc.d/*.sh (optional cache)"]
 ```
 
-- **State and audit contract:** `bash-k` stores managed aliases and functions in `$HOME/.local/state/bash-k/registry.json` (`schema_version: 1`) and appends canonical single-line JSON events (`id`, `ts`, `op`, `kind`, `name`, `before`, `after`, `registry_sha256`) to `audit.jsonl` under an exclusive `flock` (`state.lock`, `umask 077`). Because each entry captures pre- and post-change payloads, `bash-k rebuild` regenerates `managed.d/{aliases,functions}.sh` deterministically and `bash-k rollback <id|last>` restores prior state via a new audited commit without truncating history.
-- **Security and trust boundaries:** `.bashrc.d` treats `config.conf` strictly as non-executable data, verifies regular-file status, ownership, and non-group/world-writable modes before sourcing runtime or cached scripts, guards interactive helpers with `--` option terminators, and keeps host-local extensions (`custom.d/host_local.sh`, `.profile.d/host_local.sh`) and secrets strictly outside tracked repository files.
+- **Execution order:** `loader.sh` verifies root, `lib/`, and `lib/safe_source.sh` ownership and modes before sourcing `safe_source.sh`, preloads octal modes in one `stat` invocation, sources `lib/config.sh` and `lib/cache.sh`, loads optional `config.conf` (falling back atomically to defaults on malformed input), sources core modules in exact `MODULES_ENABLED` order, then sources trusted regular `custom.d/*.sh` files in lexical order and unsets all loader temporaries.
+- **Security and trust boundaries:** `config.conf` and `color_palettes/*.conf` are parsed strictly as non-executing data (`0` `source` or `eval`). `safe_source.sh` rejects symlinks, non-regular files, foreign owners, paths escaping the `.bashrc.d` root, and group/world-writable modes (`mode & 022 != 0`). Live user configurations, custom scripts, palettes, prompt styles, host-local helpers, and secrets remain strictly outside tracked repository files.
 
 ## Repository layout
 
 | Path | Role | Runtime copy destination |
 | --- | --- | --- |
 | `bashrc.d/loader.sh` | Single interactive entrypoint sourced by `$HOME/.bashrc` | `$HOME/.bashrc.d/loader.sh` (`0600`) |
-| `bashrc.d/config.conf.example` | Declarative `KEY=value` configuration template | `$HOME/.bashrc.d/config.conf` (`0600`) |
-| `bashrc.d/lib/` | `safe_source.sh`, `config.sh`, and `cache.sh` runtime libraries | `$HOME/.bashrc.d/lib/*.sh` (`0600`) |
-| `bashrc.d/modules/` | 13 core modules (`shellopts` through `tools`) loaded by `MODULES_ENABLED` | `$HOME/.bashrc.d/modules/*.sh` (`0600`) |
-| `bashrc.d/managed.d/` | Empty placeholder in Git; populated exclusively by `bash-k` | `$HOME/.bashrc.d/managed.d/` (`0700`) |
-| `bashrc.d/custom.d/host_local.sh.example` | Reference template for untracked host-specific helpers | `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`, optional) |
-| `profile/profile` | Hardened POSIX `sh` base login profile for Linux hosts (designed on Debian 13 and Debian-based systems) | `$HOME/.profile` (`0600`, optional) |
-| `profile/profile.d/host_local.sh.example` | Reference POSIX `sh` template for untracked host-specific login settings | `$HOME/.profile.d/host_local.sh` (`0600`, optional) |
-| `bash-k/bin/bash_k` | Native Bash L3 `bash-k` CLI executable | `$HOME/.local/bin/bash-k` (`0700`, optional) |
-| `bash-k/lib/bash/` | `bash_k_store.sh` (`flock`/`jq` state) and `bash_k_render.sh` (compiler/gate) | `$HOME/.local/share/bash-k/lib/` (`0600`, optional) |
-| `bash-k/man/bash-k.1` | Section-1 manual page (`groff -ww -T utf8 -man` clean) | `$HOME/.local/share/man/man1/bash-k.1` (`0600`, optional) |
-| `tests/` | `bats` test suites (`runtime.bats`, `store_compiler.bats`, `cli_e2e.bats`) | Development only (not copied to host) |
+| `bashrc.d/config.conf.example` | Declarative 4-key `KEY=value` configuration template | `$HOME/.bashrc.d/config.conf` (`0600`) |
+| `bashrc.d/lib/` | Passive runtime libraries: `safe_source.sh`, `config.sh`, `cache.sh` | `$HOME/.bashrc.d/lib/*.sh` (`0600`) |
+| `bashrc.d/modules/` | `6` nuclear core modules (`shellopts`, `history`, `completion`, `theme`, `prompt`, `system`) | `$HOME/.bashrc.d/modules/*.sh` (`0600`) |
+| `bashrc.d/custom.d/aliases.sh.example` | Neutral template for user-defined interactive aliases | `$HOME/.bashrc.d/custom.d/aliases.sh` (`0600`, optional) |
+| `bashrc.d/custom.d/functions.sh.example` | Neutral template for user-defined interactive functions (`c`, `mkcd`, `up`) | `$HOME/.bashrc.d/custom.d/functions.sh` (`0600`, optional) |
+| `bashrc.d/custom.d/banner.sh.example` | Autonomous optional startup banner template (local `BANNER_*` settings, optional `THEME_ANSI_*`) | `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`, optional) |
+| `bashrc.d/custom.d/host_local.sh.example` | Neutral template for untracked host-specific interactive helpers | `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`, optional) |
+| `bashrc.d/custom.d/color_palettes/default.conf.example` | Neutral semantic `KEY=SGR` color palette template | `$HOME/.bashrc.d/custom.d/color_palettes/<name>.conf` (`0600`, optional) |
+| `bashrc.d/custom.d/prompt_styles/twoline.sh.example` | Neutral two-line prompt style template consuming `THEME_PS1_*` only | `$HOME/.bashrc.d/custom.d/prompt_styles/<name>.sh` (`0600`, optional) |
+| `profile/profile` | Hardened POSIX `sh` base login profile (`dash`-compatible) | `$HOME/.profile` (`0600`, optional) |
+| `profile/profile.d/host_local.sh.example` | Neutral POSIX `sh` template for untracked host-specific login settings | `$HOME/.profile.d/host_local.sh` (`0600`, optional) |
+
+Paused `bash-k` management CLI code and prior test suites are excluded from `main` and preserved under `bash-k/` and `tests/` on Git branch `paused/bash-k` (and in their `1.0.0` layout on release tag `v1.0.0`).
 
 ## Installation
 
@@ -86,41 +84,8 @@ flowchart LR
 
 ### Prerequisites
 
-- **Supported host:** Linux with GNU Bash `5.2+`. Designed and verified on Debian 13 (`trixie`) and Debian-based distributions; works across other Linux distributions with minor distribution-specific tweaks (for example, disabling or adapting `modules/pkg.sh` on non-APT distributions and checking distro paths for `fzf` or `bash-completion`). Non-Bash shells are out of scope.
-- **Data Plane (`.bashrc.d` v4):** GNU Bash `5.2+` and standard GNU coreutils (`stat`, `mktemp`, `chmod`, `mv`, `rm`, `grep`, `find`). Zero dependency on `jq`, `flock`, or `bash-k`.
-- **Control Plane (`bash-k`, optional):** `jq`, `flock` (`util-linux`), `sha256sum`, `stat`, `mktemp`, `mv`, `date`, and an editor binary matching `EDITOR` for interactive `fn add`/`fn edit`.
-
-### Optional CLI packages
-
-All third-party CLI integrations are guarded by `command -v` and remain optional. The reference command below installs the optional CLI utility set on Debian 13 and Debian-based distributions (adapt package names to your distribution's package manager on non-APT Linux systems).
-
-- **Purpose:** Install optional modern CLI utilities integrated by `.bashrc.d` modules.
-- **Side effects:** Updates `apt` package indices, installs system packages under `/usr/bin`, and updates `dpkg` state. Run manually as the workstation operator.
-
-```bash
-sudo apt update && sudo apt install -y \
-  zoxide eza git-delta tealdeer duf btop trash-cli \
-  fdupes hyperfine procs sd gping thefuck
-```
-
-For clipboard helpers (`clip`, `pc`, `cliprun`), install `wl-clipboard` on Wayland sessions or `xclip`/`xsel` on X11 sessions.
-
-Optional post-install setup for `git-delta` (`0 ms` shell overhead via `$HOME/.gitconfig`) and `tealdeer` cache refresh:
-
-```ini
-[core]
-    pager = delta
-
-[interactive]
-    diffFilter = delta --color-only
-
-[delta]
-    navigate = true
-```
-
-```bash
-tldr --update
-```
+- **Supported host:** Linux with GNU Bash `5.2+` and standard GNU coreutils (`stat`, `mktemp`, `chmod`, `mv`, `rm`, `dircolors`, `tty`). Designed and verified on Debian 13 (`trixie`) and Debian-based distributions; works across other Linux distributions with minor tweaks (for example, checking distribution `bash-completion` paths). Non-Bash shells are out of scope.
+- **Optional system packages:** System `bash-completion` (`/usr/share/bash-completion/bash_completion` or `/etc/bash_completion`) for `modules/completion.sh`, `tput` (`ncurses-bin`) for color capability detection in `modules/theme.sh`, `figlet` when enabling `custom.d/banner.sh.example` with ASCII art, and `dash` when verifying `profile/profile`.
 
 ### Pre-cutover backup
 
@@ -146,33 +111,27 @@ fi
 
 Run these commands from the root of the `dot-bashrc` repository.
 
-1. Copy the standalone `.bashrc.d` v4 Data Plane with owner-only modes (`0700` directories, `0600` files) and initialize `config.conf` if absent:
+1. Copy the standalone `.bashrc.d` core runtime and neutral templates with owner-only modes (`0700` directories, `0600` files) and initialize `config.conf` if absent:
 
 ```bash
 install -d -m 0700 -- "${HOME}/.bashrc.d" "${HOME}/.bashrc.d/lib" \
-  "${HOME}/.bashrc.d/modules" "${HOME}/.bashrc.d/managed.d" \
-  "${HOME}/.bashrc.d/custom.d"
+  "${HOME}/.bashrc.d/modules" "${HOME}/.bashrc.d/custom.d" \
+  "${HOME}/.bashrc.d/custom.d/color_palettes" \
+  "${HOME}/.bashrc.d/custom.d/prompt_styles"
 install -m 0600 -- bashrc.d/loader.sh bashrc.d/config.conf.example "${HOME}/.bashrc.d/"
 install -m 0600 -- bashrc.d/lib/*.sh "${HOME}/.bashrc.d/lib/"
 install -m 0600 -- bashrc.d/modules/*.sh "${HOME}/.bashrc.d/modules/"
-install -m 0600 -- bashrc.d/custom.d/host_local.sh.example "${HOME}/.bashrc.d/custom.d/"
+install -m 0600 -- bashrc.d/custom.d/*.example "${HOME}/.bashrc.d/custom.d/"
+install -m 0600 -- bashrc.d/custom.d/color_palettes/default.conf.example \
+  "${HOME}/.bashrc.d/custom.d/color_palettes/"
+install -m 0600 -- bashrc.d/custom.d/prompt_styles/twoline.sh.example \
+  "${HOME}/.bashrc.d/custom.d/prompt_styles/"
 if [[ ! -e "${HOME}/.bashrc.d/config.conf" ]]; then
   install -m 0600 -- bashrc.d/config.conf.example "${HOME}/.bashrc.d/config.conf"
 fi
 ```
 
-1. Optionally install the decoupled `bash-k` Control Plane executable, libraries, and section-1 manual (ensure `$HOME/.local/bin` is in `PATH`):
-
-```bash
-mkdir -p -- "${HOME}/.local/bin" "${HOME}/.local/share/man/man1"
-install -d -m 0700 -- "${HOME}/.local/share/bash-k" "${HOME}/.local/share/bash-k/lib"
-install -m 0700 -- bash-k/bin/bash_k "${HOME}/.local/bin/bash-k"
-install -m 0600 -- bash-k/lib/bash/bash_k_render.sh bash-k/lib/bash/bash_k_store.sh \
-  "${HOME}/.local/share/bash-k/lib/"
-install -m 0600 -- bash-k/man/bash-k.1 "${HOME}/.local/share/man/man1/bash-k.1"
-```
-
-1. Optionally install the hardened POSIX `sh` base `$HOME/.profile` (designed on Debian 13 and Debian-based Linux systems). It stays silent for graphical and `SFTP`/`SCP` logins, guards against recursive re-entrancy, enforces `umask 077`, exports validated `XDG_*` directories and non-clobbering locale/editor/pager defaults (without fabricating `XDG_RUNTIME_DIR` or forcing `LC_ALL`), builds a sanitized deduplicated `PATH` free of `.` and relative segments, loads trust-checked `$HOME/.profile.d/*.sh` drop-ins, unsets internal `_prof_*` helpers, and hands off interactive GNU Bash login shells to `$HOME/.bashrc`. First check read-only for shadowing `$HOME/.bash_profile` or `$HOME/.bash_login` files and back up any prior `$HOME/.profile`:
+1. Optionally copy the hardened POSIX `sh` base `$HOME/.profile` (designed on Debian 13 and Debian-based Linux systems). It stays silent for graphical and `SFTP`/`SCP` logins, guards against recursive re-entrancy, enforces `umask 077`, exports validated `XDG_*` directories and non-clobbering locale/editor/pager defaults (without fabricating `XDG_RUNTIME_DIR` or forcing `LC_ALL`), builds a sanitized deduplicated `PATH` free of `.` and relative segments, loads trust-checked `$HOME/.profile.d/*.sh` drop-ins, unsets internal `_prof_*` helpers, and hands off interactive GNU Bash login shells to `$HOME/.bashrc`. First check read-only for shadowing `$HOME/.bash_profile` or `$HOME/.bash_login` files and back up any prior `$HOME/.profile`:
 
 ```bash
 # 1. Check for shadowing login files and back up any existing ~/.profile
@@ -190,6 +149,24 @@ install -m 0600 -- profile/profile.d/host_local.sh.example \
   "${HOME}/.profile.d/host_local.sh.example"
 ```
 
+### Integrating a separate private customs repository
+
+Keep personal aliases, functions, third-party tool hooks, color palettes, prompt styles, and live `config.conf` in a separate private Git repository (for example, a sibling directory alongside `dot-bashrc.d`) so core updates never conflict with personal configuration. Deploy customizations strictly via manual file copy (`install -m 0600`), never symlinks, because `safe_source.sh` rejects symlinks fail-closed.
+
+Copy only the files and subdirectories present in your private customs repository:
+
+```bash
+customs_dir="<path-to-private-customs-repo>"
+install -m 0600 -- "${customs_dir}/config.conf" "${HOME}/.bashrc.d/config.conf"
+install -m 0600 -- "${customs_dir}/custom.d"/*.sh "${HOME}/.bashrc.d/custom.d/"
+install -m 0600 -- "${customs_dir}/custom.d/color_palettes"/*.conf \
+  "${HOME}/.bashrc.d/custom.d/color_palettes/"
+install -m 0600 -- "${customs_dir}/custom.d/prompt_styles"/*.sh \
+  "${HOME}/.bashrc.d/custom.d/prompt_styles/"
+```
+
+Keep machine-specific helpers (`custom.d/host_local.sh` and `profile.d/host_local.sh`) untracked and local to each workstation.
+
 ### Shell hook and verification
 
 Add the single opt-in hook below to `$HOME/.bashrc`:
@@ -200,24 +177,21 @@ if [[ -f "${HOME}/.bashrc.d/loader.sh" ]]; then
 fi
 ```
 
-Open a new interactive terminal and run these checks:
+Open a new interactive terminal and run these smoke checks:
 
 ```bash
 bash -c 'echo ok'
-bash-k doctor
-man bash-k
+reload --help
 ```
 
 Expected results:
 
-- `bash -c 'echo ok'` emits strictly `ok` with zero banner or loader noise.
-- `bash-k doctor` exits `0` with `0 failures` (if `bash-k` is installed).
-- `reload` replaces the interactive shell cleanly when zero background jobs are active.
+- `bash -c 'echo ok'` emits strictly `ok` with zero loader noise or stderr.
+- `reload --help` prints `Usage: reload [--force]` (exit `0`), and `reload` replaces the active interactive shell cleanly when zero background jobs are running.
 
-### Detaching bash-k and rollback
+### Rollback
 
-- **Detach Control Plane only:** Remove `$HOME/.local/bin/bash-k`, `$HOME/.local/share/bash-k`, and `$HOME/.local/share/man/man1/bash-k.1` (plus `$HOME/.local/state/bash-k` if audit history is no longer needed). Existing `.bashrc.d`, `config.conf`, `custom.d/`, and already-compiled `managed.d/*.sh` files keep working unchanged.
-- **Full rollback to prior shell setup:** Verify `<timestamp>` points to an existing backup directory before restoring, then open a new terminal:
+Verify `<timestamp>` points to an existing backup directory before restoring, then open a new terminal:
 
 ```bash
 backup_dir="${HOME}/.bashrc-backup-<timestamp>"
@@ -232,130 +206,115 @@ if [[ -d "${backup_dir}" ]]; then
 fi
 ```
 
-- **Rollback optional `$HOME/.profile`:** Restore `${HOME}/.profile-backup-<timestamp>/profile` to `${HOME}/.profile` (`0600`) when reverting to a previously backed-up login profile.
+To revert an optional `$HOME/.profile` installation, restore `${HOME}/.profile-backup-<timestamp>/profile` to `${HOME}/.profile` with mode `0600`.
 
-## Quickstart and usage
+## Core modules and usage
 
-### Interactive runtime shortcuts
+`bashrc.d/modules/` contains strictly `6` nuclear interactive Bash logistics modules loaded in exact `MODULES_ENABLED` order:
 
-All core shortcuts are thin lowercase Bash functions guarded against option injection (`--`) where paths or patterns are accepted:
-
-| Module | Shortcuts and behavior |
+| Module | Responsibility and behavior |
 | --- | --- |
-| `system` | `c` (`clear`), `h` (`history`), `p` (`pwd`), `clip [-n\|--trim]` (copy stdin to Wayland/X11 clipboard via `wl-copy`, `xclip`, or `xsel`), `pc` (print and copy `pwd` without trailing newline), `cliprun [-n\|--trim] [--] <cmd>` (run command, print stdout, and copy on exit `0`), `reload [--force]` (blocks on active `jobs -p`, else `exec bash` / `exec bash -l`) |
-| `files` | `ls`, `ll`, `la`, `l`, `lt`, `lsize`, `lr`, `l1`, `tree`, `tree2`, `tree3` (`eza` with GNU `ls`/`tree` fallback); `lmax`, `lsafe` (always GNU `ls`); `trash` (`trash-put` or `gio trash`); `bat` (`batcat` normalization); `dfh` (`duf`, conditional) |
-| `nav` | Cached `zoxide init bash` exposing `z` and `zi` when `zoxide` is installed |
-| `search` | `f`, `gt`, `gtl`, `rg`, `rgc`, `rgall`, `hg`, `fd` (`fdfind` normalization), plus `fzf` bindings (Debian-based paths by default) and `frg`, `fkill`, `fman` when `fzf` is installed |
-| `git` | `gs`, `gl`, `gb`, `gco`, `gr`, `gd`, `ga`, `gaa`, `gc`, `gac`, and conditional `lg` (`lazygit`) |
-| `pkg` | `u --run` (`sudo apt update && sudo apt full-upgrade`), `as` (`apt-cache search`), `ai` (`apt install`); disable `pkg` in `MODULES_ENABLED` or adapt on non-APT distributions |
-| `net` | `myip --run` (HTTPS-only public IP check, overrideable via `MYIP_URL`), `st --run` (`speedtest --secure` or `speedtest-cli --secure`) |
-| `tools` | System `bash-completion`, cached `direnv hook bash`, lazy `nvm` and `fuck` (`thefuck`) stubs, and `tldr` (`tealdeer` normalization) |
+| `shellopts` | Enables `checkwinsize`, exports `EDITOR` from `config.conf` (fallback `nano`), initializes `LS_COLORS` via `dircolors -b` without `eval` when unset (honoring `$HOME/.dircolors`), and exports `GPG_TTY` on interactive TTYs |
+| `history` | Enables `histappend`, sets `HISTCONTROL='ignoreboth'`, `HISTSIZE=10000`, `HISTFILESIZE=20000`, `HISTTIMEFORMAT='%F %T '`, and synchronizes history via `history -a` and `history -n` |
+| `completion` | Loads `/usr/share/bash-completion/bash_completion` or `/etc/bash_completion` idempotently through `safe_source_check_system` while preserving caller `IFS` and skipping POSIX mode |
+| `theme` | Loads `custom.d/color_palettes/<THEME>.conf` as non-executing data and publishes `THEME_PS1_*`, `THEME_ANSI_*`, `theme_apply`, `theme_get`, and `theme_supports_color` |
+| `prompt` | Renders `PS1` for `distro` (no-op), built-in `default`, or trusted `custom.d/prompt_styles/<PROMPT_STYLE>.sh` (`prompt_style_render`) consuming `THEME_PS1_*` only |
+| `system` | Defines `reload [--force]` (blocks with exit `1` when active `jobs -p` exist unless `-f`/`--force` is supplied; replaces the shell via `exec bash` or `exec bash -l`) |
 
-Tracked core modules use lowercase `lsize` (`lS` can be added at runtime through `bash-k alias add` if preferred).
-
-### Managing items with bash-k
-
-Run `bash-k` with zero arguments for a safe overview or pass `--help` on any command.
-
-```bash
-bash-k
-bash-k alias add --tool eza --desc "Long list" ll "eza -l --group-directories-first"
-bash-k alias disable ll
-printf 'mkdir -p -- "$1" && cd -- "$1"\n' | bash-k fn add --desc "Create and enter dir" mkcd
-bash-k banner set devbox
-bash-k banner msg "Linux workstation"
-bash-k banner on
-bash-k theme set ocean
-bash-k prompt set twoline_color
-bash-k mod disable banner
-bash-k list
-bash-k status
-bash-k history --limit 10
-bash-k rollback last
-bash-k rebuild
-bash-k doctor
-```
-
-For full subcommand grammar, validation regexes, and option rules, consult [bash-k/man/bash-k.1](bash-k/man/bash-k.1) (`man bash-k`).
-
-## Configuration and CLI interfaces
+## Configuration and extension contracts
 
 ### Declarative config.conf reference
 
-`config.conf` uses literal `KEY=value` lines (UTF-8, LF only, no quotes around values, no inline comments):
+`config.conf` accepts strictly `4` nuclear keys using literal `KEY=value` lines (`UTF-8`, `LF` only, no BOM/CR/NUL, no quotes around values, no inline comments). Unknown keys, duplicate keys, or invalid values fail closed and preserve defaults atomically:
 
 | Key | Allowed values | Default | Purpose |
 | --- | --- | --- | --- |
-| `EDITOR` | `^[A-Za-z0-9._/-]+$` | `nano` | Exported interactive editor and fallback for `bash-k fn` |
-| `BANNER` | `true` \| `false` | `false` | Enable or disable startup `figlet` banner |
-| `BANNER_LOGO` | Single-line printable UTF-8 (`<= 64` chars) | `bash` | Main word rendered by `figlet` |
-| `BANNER_MESSAGE` | Single-line printable UTF-8 (`<= 120` chars) | `` (empty) | Optional subtitle beneath banner |
-| `BANNER_FONT` | `^[A-Za-z0-9._-]+$` | `smslant` | `figlet -f` font name |
-| `PROMPT_STYLE` | `twoline_color` \| `twoline` \| `distro` | `twoline_color` | Active `PS1` renderer (`\[...\]`-wrapped SGR codes) |
-| `THEME` | `mono` \| `green` \| `ocean` \| `0` | `mono` | ANSI palette (`0` disables ANSI colors) |
-| `MODULES_ENABLED` | Comma-separated allowlist of the 13 core modules | `shellopts,history,theme,banner,prompt,system,files,nav,search,git,pkg,net,tools` | Exact module load set and order |
+| `EDITOR` | `^[A-Za-z0-9._/-]+$` | `nano` | Exported interactive editor |
+| `THEME` | `0` or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `mono` | Active color palette (`0` disables ANSI colors) |
+| `PROMPT_STYLE` | `distro`, `default`, or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `default` | Active `PS1` layout module |
+| `MODULES_ENABLED` | Comma-separated unique subset of `{shellopts,history,completion,theme,prompt,system}` | `shellopts,history,completion,theme,prompt,system` | Exact core module load set and order |
 
-### Environment variables and exit codes
+### Theme palette contract
+
+`bashrc.d/modules/theme.sh` decouples color palettes from prompts and other interactive scripts:
+
+- **Palette path and trust checks:** Place custom palettes at `$HOME/.bashrc.d/custom.d/color_palettes/<name>.conf` (mode `0600`, regular non-symlink file owned by the active user inside the `.bashrc.d` root, validated by `safe_source_check`) and set `THEME=<name>` in `config.conf`.
+- **Non-executing grammar:** `UTF-8`/`LF` only (rejects BOM, CR, and NUL), blank lines and whole-line `#` comments allowed, `KEY=value` lines strictly from `{PRIMARY, SECONDARY, ACCENT, MUTED, CONTEXT, ERROR}` with zero duplicate keys and SGR values matching `^[0-9;]*$` (an empty value disables that slot). Parsed strictly via `read -r` with zero `source` or `eval`.
+- **Published variables and API:**
+    - `THEME_PS1_{PRIMARY,SECONDARY,ACCENT,MUTED,CONTEXT,ERROR,RESET}`: Pre-wrapped `\[\033[<sgr>m\]` / `\[\033[0m\]` escapes for `PS1` (or `''` when disabled).
+    - `THEME_ANSI_{PRIMARY,SECONDARY,ACCENT,MUTED,CONTEXT,ERROR,RESET}`: Raw `\033[<sgr>m` / `\033[0m` escapes for `printf` output such as banners (or `''` when disabled).
+    - `theme_apply`, `theme_get <slot> [out_var]`, and `theme_supports_color`.
+- **Resolution and fallback:** Setting `THEME=0`, empty or `dumb` `TERM`, or an unsupported color terminal clears all `THEME_PS1_*` and `THEME_ANSI_*` variables to `''`. A missing `mono.conf` silently applies the built-in neutral `mono` palette (`PRIMARY=1;37`, `SECONDARY=0;37`, `ACCENT=2;37`, `MUTED=0;37`, `CONTEXT=0;37`, `ERROR=1;37`); any missing non-`mono` palette or any untrusted or invalid existing palette file (including `mono.conf`) emits a concise stderr warning and falls back to built-in `mono`.
+- **Template:** See [bashrc.d/custom.d/color_palettes/default.conf.example](bashrc.d/custom.d/color_palettes/default.conf.example).
+
+### Prompt style contract
+
+`bashrc.d/modules/prompt.sh` decouples `PS1` layout from color selection (`PROMPT_STYLE` chooses layout only; `THEME` chooses color palette):
+
+- **Style path and contract:** Place custom prompt styles at `$HOME/.bashrc.d/custom.d/prompt_styles/<name>.sh` (mode `0600`, regular non-symlink owned file validated by `safe_source_check`) and set `PROMPT_STYLE=<name>` in `config.conf`. Each style file MUST define `prompt_style_render()`, set `PS1` using strictly `THEME_PS1_*` variables (zero hardcoded ANSI color codes), and perform zero side effects on source.
+- **Resolution precedence:**
+    1. `PROMPT_STYLE=distro`: Returns `0` without modifying the OS default `PS1`.
+    1. `PROMPT_STYLE=default`: Renders the minimal built-in neutral `PS1` consuming `THEME_PS1_*`.
+    1. `PROMPT_STYLE=<name>`: Unsets any prior `prompt_style_render`, validates and sources `custom.d/prompt_styles/<name>.sh`, and invokes `prompt_style_render`. On missing, untrusted, or failing styles, emits one concise stderr warning and falls back safely to `default`.
+- **Template:** See [bashrc.d/custom.d/prompt_styles/twoline.sh.example](bashrc.d/custom.d/prompt_styles/twoline.sh.example).
+
+### Custom modules, autonomous banner, and hook caching
+
+- **Manual `custom.d/*.sh` loading:** After loading `MODULES_ENABLED`, `loader.sh` validates and sources regular non-symlink `$HOME/.bashrc.d/custom.d/*.sh` files in lexical order. Tracked neutral templates cover aliases ([aliases.sh.example](bashrc.d/custom.d/aliases.sh.example)), functions ([functions.sh.example](bashrc.d/custom.d/functions.sh.example)), host-local helpers ([host_local.sh.example](bashrc.d/custom.d/host_local.sh.example)), and the autonomous banner ([banner.sh.example](bashrc.d/custom.d/banner.sh.example)).
+- **Autonomous banner template:** Copy [bashrc.d/custom.d/banner.sh.example](bashrc.d/custom.d/banner.sh.example) to `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`) and edit its local settings (`BANNER_ENABLED='false'` by default, `BANNER_LOGO`, `BANNER_MESSAGE`, `BANNER_FONT`). It carries zero `config.conf` coupling, renders via optional `figlet` with plain-text `printf` fallback, and optionally consumes `THEME_ANSI_PRIMARY`, `THEME_ANSI_SECONDARY`, and `THEME_ANSI_RESET` when set by `modules/theme.sh`.
+- **Generic init-hook cache (`lib/cache.sh`):** User scripts in `custom.d/*.sh` can call `cache_ensure_hook <name> <bin_path> <out_file_var> <gen_cmd...>` to cache mode-`0600` syntax-checked (`bash -n`) tool init scripts under `$XDG_CACHE_HOME/bashrc.d/` (fallback `$HOME/.cache/bashrc.d/`), invalidated automatically when binary path, mtime, or size changes. `loader.sh` preloads modes for `"${_bashrc_d_cache}"/*.sh` generically without hardcoding third-party tool names.
+- **Host-local and secret hygiene:** `.gitignore` (and optional local `.git/info/exclude`) excludes live `bashrc.d/config.conf`, `bashrc.d/custom.d/*.sh`, `bashrc.d/custom.d/color_palettes/*.conf`, `bashrc.d/custom.d/prompt_styles/*.sh`, and `profile/profile.d/*.sh`. Never hardcode passwords, tokens, private keys, or authenticated URIs inside shell files; load sensitive inputs from protected environment variables or external secret managers at runtime.
+
+### Key environment variables
 
 | Variable | Consumer | Default | Purpose |
 | --- | --- | --- | --- |
-| `BASH_K_DIR` | `bash-k` | `$HOME/.bashrc.d` | Target `.bashrc.d` override (absolute path; overridden by `--dir <path>`) |
-| `XDG_STATE_HOME` | `bash-k` | `$HOME/.local/state` | Base path for `bash-k/{registry.json,audit.jsonl,state.lock}` |
-| `XDG_CACHE_HOME` | `loader.sh`, `bash-k doctor` | `$HOME/.cache` | Base path for regenerable `bashrc.d/*.sh` tool init hooks |
-| `XDG_DATA_HOME` | `bash-k` | `$HOME/.local/share` | Fallback search root for `bash-k/lib/bash_k_{render,store}.sh` |
-| `BASH_K_STORE_LOCK_TIMEOUT` | `bash-k` | `10` | Exclusive `flock` acquisition timeout in seconds (positive integer) |
-| `EDITOR` | `bash-k fn` | `EDITOR` in `config.conf`, else `nano` | Interactive function body editor |
-| `TMPDIR` | `bash-k fn` | `/tmp` | Real non-symlink absolute directory for mode-`0600` editor scratch files |
-| `MYIP_URL` | `modules/net.sh` | `https://checkip.amazonaws.com` | Optional `https://` endpoint override for `myip --run` |
-
-`bash-k` exit status contract: `0` success (including zero-arg screen, help, idempotent no-op, and `doctor` with zero failures), `1` operational error (missing dependency, unsafe permission/symlink, collision, lock timeout, failed `bash -n` gate, or `doctor` failure), `2` usage or input validation error.
-
-### Host-local helper customization
-
-Keep machine-specific helpers strictly outside tracked repository files by copying [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example) to `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`):
-
-```bash
-install -m 0600 -- bashrc.d/custom.d/host_local.sh.example \
-  "${HOME}/.bashrc.d/custom.d/host_local.sh"
-```
-
-- Place machine-specific service, tunnel, network, or directory helpers inside `$HOME/.bashrc.d/custom.d/host_local.sh` without hardcoding passwords, tokens, keys, or authenticated URIs (read sensitive inputs from protected environment variables or external secret managers at runtime).
-- `bash-k list` inspects `custom.d/*.sh` read-only as `[manual]` items without sourcing them; `bash-k` never edits `custom.d/`.
-- Secret-management vaults and standalone CLI wrappers remain strictly outside `.bashrc.d` and `bash-k` (manage executable wrappers independently under `$HOME/.local/bin/`).
+| `XDG_CACHE_HOME` | `loader.sh`, `lib/cache.sh` | `$HOME/.cache` | Base directory for regenerable `bashrc.d/*.sh` user init-hook cache |
+| `EDITOR` | `modules/shellopts.sh` | `EDITOR` in `config.conf`, else `nano` | Exported interactive editor |
+| `TERM` | `modules/theme.sh` | Inherited terminal value | Gates color capability via `tput setaf 1` (`dumb` or empty disables colors) |
+| `LS_COLORS` | `modules/shellopts.sh` | Initialized via `dircolors -b` when unset | Directory listing colors (honors `$HOME/.dircolors` without `eval`) |
+| `GPG_TTY` | `modules/shellopts.sh` | Active `tty` device when stdin is a TTY | Interactive GnuPG pinentry terminal binding |
 
 ## Development and verification
 
-All automated tests run strictly inside isolated temporary directories with overridden `HOME`, `XDG_*`, and `BASH_K_DIR`, and remove temporary files on teardown.
+Run static syntax, lint, and documentation checks from the root of the `dot-bashrc` repository without mutating live `$HOME` files:
 
 ```bash
-# Static Bash syntax and lint verification across all tracked Bash sources
+# Static Bash syntax verification across core runtime and example templates
 for f in bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh \
-  bashrc.d/custom.d/host_local.sh.example bash-k/bin/bash_k bash-k/lib/bash/*.sh \
-  tests/test_helper.bash; do
+  bashrc.d/custom.d/*.sh.example bashrc.d/custom.d/prompt_styles/*.sh.example; do
   bash --noprofile --norc -n "${f}"
 done
+
+# Strict ShellCheck verification across core runtime
 shellcheck -s bash --severity=style \
-  bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh \
-  bash-k/bin/bash_k bash-k/lib/bash/*.sh
+  bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh
 
-# Behavioral, fault-injection, and attach/detach E2E test suites
-bats tests/runtime.bats tests/store_compiler.bats tests/cli_e2e.bats
+# Host Bash L1 verifier (on workstations with host code-quality tools installed)
+bash "${HOME}/.agents/tools/bash/check.sh" \
+  --shellcheckrc "${HOME}/.config/code-quality/bash/shellcheckrc" -- \
+  bashrc.d/loader.sh bashrc.d/lib/*.sh bashrc.d/modules/*.sh
 
-# Syntax and POSIX lint verification for base .profile and template
+# POSIX sh syntax and lint verification for base .profile and template
 dash -n profile/profile
 dash -n profile/profile.d/host_local.sh.example
 bash --noprofile --norc -n profile/profile
 bash --noprofile --norc -n profile/profile.d/host_local.sh.example
 shellcheck -s sh --severity=style profile/profile profile/profile.d/host_local.sh.example
 
-# Section-1 manual page render verification (zero stderr warnings)
-groff -ww -T utf8 -man bash-k/man/bash-k.1 >/dev/null
+# Markdown L1 verification (on workstations with host doc-creator installed)
+node "${HOME}/.agents/doc-creator/scripts/doc-creator.node.mjs" \
+  --check-markdown --profile readme README.md
+node "${HOME}/.agents/doc-creator/scripts/doc-creator.node.mjs" \
+  --check-markdown CHANGELOG.md
 ```
+
+Run runtime smoke checks inside an isolated temporary `HOME` and `XDG_CACHE_HOME` directory (verifying `bash -c 'echo ok'`, interactive loading, `reload --help`, palette/prompt resolution, and fail-closed rejection of symlinked or group/world-writable files) and remove temporary directories afterward.
 
 ## Documentation, contacts, and license
 
 - **Release history:** [CHANGELOG.md](CHANGELOG.md)
-- **CLI manual:** [bash-k/man/bash-k.1](bash-k/man/bash-k.1)
-- **Configuration templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example), [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example), [profile/profile](profile/profile), and [profile/profile.d/host_local.sh.example](profile/profile.d/host_local.sh.example)
+- **Paused tooling archive:** Git branch `paused/bash-k` (preserves `bash-k/` CLI sources, manual page, and `tests/`) and release tag `v1.0.0` (preserves the initial `1.0.0` layout at `bin/`, `lib/bash/`, `man/`, and `tests/`)
+- **Configuration and extension templates:** [bashrc.d/config.conf.example](bashrc.d/config.conf.example), [bashrc.d/custom.d/aliases.sh.example](bashrc.d/custom.d/aliases.sh.example), [bashrc.d/custom.d/functions.sh.example](bashrc.d/custom.d/functions.sh.example), [bashrc.d/custom.d/banner.sh.example](bashrc.d/custom.d/banner.sh.example), [bashrc.d/custom.d/host_local.sh.example](bashrc.d/custom.d/host_local.sh.example), [bashrc.d/custom.d/color_palettes/default.conf.example](bashrc.d/custom.d/color_palettes/default.conf.example), [bashrc.d/custom.d/prompt_styles/twoline.sh.example](bashrc.d/custom.d/prompt_styles/twoline.sh.example), [profile/profile](profile/profile), and [profile/profile.d/host_local.sh.example](profile/profile.d/host_local.sh.example)
 - **Maintainer and contact:** `Carlos HRG` (`Software Developer`, `SYSETUP.COM`). Report defects or enhancement proposals via the repository issue tracker on GitHub, and report security concerns privately to the maintainer.
 - **License:** `MIT` — see [LICENSE](LICENSE) for full copyright and permission terms (`Copyright (c) 2026 Carlos HRG (SYSETUP.COM)`).
