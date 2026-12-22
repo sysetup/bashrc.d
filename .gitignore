@@ -1,10 +1,11 @@
 # Ephemeral test and agent scratch storage
 .agent-tmp/
 
-# Local runtime configuration and generated/host-specific shell modules
+# Local runtime configuration and user/host-specific shell customizations
 bashrc.d/config.conf
-bashrc.d/managed.d/*.sh
 bashrc.d/custom.d/*.sh
+bashrc.d/custom.d/color_palettes/*.conf
+bashrc.d/custom.d/prompt_styles/*.sh
 profile/profile.d/*.sh
 
 # Editor and OS artifacts
