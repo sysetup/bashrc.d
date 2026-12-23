@@ -1,15 +1,15 @@
 #!/bin/bash
-# banner.sh.example - Version 1.0.0
+# banner.sh.example - Version 1.1.0
 # Created: 2026-12-22
-# Autonomous optional startup banner template copied to
-# $HOME/.bashrc.d/custom.d/banner.sh with zero config.conf coupling.
+# Optional startup banner template copied to $HOME/.bashrc.d/custom.d/banner.sh
+# and configured exclusively through config.conf via config_get.
 #
 # Usage:
-#   Copy to $HOME/.bashrc.d/custom.d/banner.sh (mode 0600), set
-#   BANNER_ENABLED='true', and customize local BANNER_* settings below.
+#   Copy to $HOME/.bashrc.d/custom.d/banner.sh (mode 0600) and configure
+#   BANNER, BANNER_LOGO, BANNER_MESSAGE, and BANNER_FONT in config.conf.
 #
 # Features:
-#   - Disabled by default (BANNER_ENABLED='false') with local-only settings
+#   - Activates solely when BANNER is literal true in config.conf
 #   - Uses optional figlet with automatic plain-text printf fallback
 #   - Optionally consumes THEME_ANSI_PRIMARY, THEME_ANSI_SECONDARY, THEME_ANSI_RESET
 #
@@ -23,21 +23,24 @@ case "$-" in
   *) return 0 ;;
 esac
 
-# Configuration
-# Editable local banner settings (zero config.conf dependency).
-BANNER_ENABLED='false'
-BANNER_LOGO='bash'
-BANNER_MESSAGE=''
-BANNER_FONT='smslant'
-
-# Purpose: Render local interactive startup banner when BANNER_ENABLED is true.
+# Purpose: Render interactive startup banner configured solely from config.conf.
 # In: none; Out: stdout; Status: 0.
-# Globals: reads BANNER_ENABLED, BANNER_LOGO, BANNER_MESSAGE, BANNER_FONT, optional THEME_ANSI_*; Prereqs: optional figlet; Effects: writes banner to stdout.
+# Globals: reads config_get, optional THEME_ANSI_*; Prereqs: lib/config.sh, optional figlet/modules/theme.sh; Effects: writes banner to stdout.
 banner_render() {
-  local logo="${BANNER_LOGO:-bash}" message="${BANNER_MESSAGE:-}" font="${BANNER_FONT:-smslant}"
+  local enabled='false' logo='bash' message='' font='smslant'
   local c_primary="${THEME_ANSI_PRIMARY:-}" c_secondary="${THEME_ANSI_SECONDARY:-}" c_reset="${THEME_ANSI_RESET:-}"
-  if [[ "${BANNER_ENABLED:-false}" != 'true' ]]; then
+  if ! declare -F 'config_get' >/dev/null 2>&1; then
     return 0
+  fi
+  config_get 'BANNER' 'enabled' || enabled='false'
+  if [[ "${enabled}" != 'true' ]]; then
+    return 0
+  fi
+  config_get 'BANNER_LOGO' 'logo' || logo='bash'
+  config_get 'BANNER_MESSAGE' 'message' || message=''
+  config_get 'BANNER_FONT' 'font' || font='smslant'
+  if [[ -z "${logo}" ]]; then
+    logo='bash'
   fi
   if command -v 'figlet' >/dev/null 2>&1; then
     printf '%s' "${c_primary}"

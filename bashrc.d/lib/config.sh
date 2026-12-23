@@ -1,5 +1,5 @@
 #!/bin/bash
-# config.sh - Version 2.0.0
+# config.sh - Version 2.1.0
 # Created: 2026-12-19
 # Strict non-executing KEY=value configuration parser enforcing SC-003 through
 # SC-005 allowlists, type validation, and atomic staged loading.
@@ -21,6 +21,10 @@
 # Internal defaults allowlist and mutable runtime values map.
 declare -g -A _CONFIG_DEFAULTS=(
   ['EDITOR']='nano'
+  ['BANNER']='false'
+  ['BANNER_LOGO']='bash'
+  ['BANNER_MESSAGE']=''
+  ['BANNER_FONT']='smslant'
   ['THEME']='mono'
   ['PROMPT_STYLE']='default'
   ['MODULES_ENABLED']='shellopts,history,completion,theme,prompt,system'
@@ -82,6 +86,10 @@ _config_validate_value() {
   local key="$1" val="$2"
   case "${key}" in
     EDITOR) [[ "${val}" =~ ^[A-Za-z0-9._/-]+$ ]] ;;
+    BANNER) [[ "${val}" == 'true' || "${val}" == 'false' ]] ;;
+    BANNER_LOGO) (( ${#val} <= 64 )) && [[ ! "${val}" =~ [[:cntrl:]] ]] ;;
+    BANNER_MESSAGE) (( ${#val} <= 120 )) && [[ ! "${val}" =~ [[:cntrl:]] ]] ;;
+    BANNER_FONT) [[ "${val}" =~ ^[A-Za-z0-9._-]+$ && "${val}" != *'..'* ]] ;;
     THEME) (( ${#val} <= 64 )) && [[ "${val}" == 0 || "${val}" =~ ^[a-z0-9][a-z0-9_]*$ ]] ;;
     PROMPT_STYLE) (( ${#val} <= 64 )) && [[ "${val}" =~ ^[a-z0-9][a-z0-9_]*$ ]] ;;
     MODULES_ENABLED) _config_validate_modules "${val}" ;;

@@ -32,7 +32,7 @@ Standalone modular GNU Bash interactive runtime (`bashrc.d/`) and optional harde
 ## Capabilities and design highlights
 
 - **Decoupled nuclear runtime core:** Ships strictly `6` core Bash logistics modules (`shellopts`, `history`, `completion`, `theme`, `prompt`, `system`) and `3` passive runtime libraries (`safe_source.sh`, `config.sh`, `cache.sh`), free of personal shortcuts and hardcoded third-party tool hooks.
-- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` against a 4-key allowlist (`EDITOR`, `THEME`, `PROMPT_STYLE`, `MODULES_ENABLED`), rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
+- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` against an 8-key allowlist (`EDITOR`, `BANNER`, `BANNER_LOGO`, `BANNER_MESSAGE`, `BANNER_FONT`, `THEME`, `PROMPT_STYLE`, `MODULES_ENABLED`), rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
 - **Runtime file-trust enforcement:** `bashrc.d/lib/safe_source.sh` verifies regular non-symlink status, root containment, owner match (`-O`), and non-group/world-writable permissions (`mode & 022 == 0`) with single-fork batch `stat` mode preloading before sourcing runtime scripts, palettes, prompt styles, or cached hooks.
 - **Orthogonal theme and prompt interfaces:** `modules/theme.sh` parses `custom.d/color_palettes/<name>.conf` as non-executing `KEY=SGR` data and publishes `THEME_PS1_*` and `THEME_ANSI_*` variables; `modules/prompt.sh` dynamically loads `custom.d/prompt_styles/<name>.sh` (`prompt_style_render`) with zero hardcoded ANSI color codes.
 - **Generic init-hook cache utility:** `bashrc.d/lib/cache.sh` exposes `cache_ensure_hook` so user-owned scripts in `custom.d/` can cache syntax-checked (`bash -n`) mode-`0600` tool initialization scripts under `$XDG_CACHE_HOME/bashrc.d/` keyed by binary path, mtime, and size without coupling core to any third-party tool.
@@ -47,7 +47,7 @@ flowchart LR
     Operator["Operator / Terminal"] --> Bashrc["~/.bashrc Opt-In Hook"]
     Bashrc --> Loader["~/.bashrc.d/loader.sh"]
     Loader --> Lib["lib/{safe_source,config,cache}.sh"]
-    Loader --> Conf["config.conf (4-key KEY=value)"]
+    Loader --> Conf["config.conf (8-key KEY=value)"]
     Loader --> Core["modules/*.sh (6 nuclear modules)"]
     Loader --> Custom["custom.d/*.sh (user-owned scripts)"]
     Core --> Palettes["custom.d/color_palettes/*.conf"]
@@ -63,12 +63,12 @@ flowchart LR
 | Path | Role | Runtime copy destination |
 | --- | --- | --- |
 | `bashrc.d/loader.sh` | Single interactive entrypoint sourced by `$HOME/.bashrc` | `$HOME/.bashrc.d/loader.sh` (`0600`) |
-| `bashrc.d/config.conf.example` | Declarative 4-key `KEY=value` configuration template | `$HOME/.bashrc.d/config.conf` (`0600`) |
+| `bashrc.d/config.conf.example` | Declarative 8-key `KEY=value` configuration template | `$HOME/.bashrc.d/config.conf` (`0600`) |
 | `bashrc.d/lib/` | Passive runtime libraries: `safe_source.sh`, `config.sh`, `cache.sh` | `$HOME/.bashrc.d/lib/*.sh` (`0600`) |
 | `bashrc.d/modules/` | `6` nuclear core modules (`shellopts`, `history`, `completion`, `theme`, `prompt`, `system`) | `$HOME/.bashrc.d/modules/*.sh` (`0600`) |
 | `bashrc.d/custom.d/aliases.sh.example` | Neutral template for user-defined interactive aliases | `$HOME/.bashrc.d/custom.d/aliases.sh` (`0600`, optional) |
 | `bashrc.d/custom.d/functions.sh.example` | Neutral template for user-defined interactive functions (`c`, `mkcd`, `up`) | `$HOME/.bashrc.d/custom.d/functions.sh` (`0600`, optional) |
-| `bashrc.d/custom.d/banner.sh.example` | Autonomous optional startup banner template (local `BANNER_*` settings, optional `THEME_ANSI_*`) | `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`, optional) |
+| `bashrc.d/custom.d/banner.sh.example` | Optional startup banner template configured strictly from `config.conf` (`BANNER*`) and optional `THEME_ANSI_*` | `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`, optional) |
 | `bashrc.d/custom.d/host_local.sh.example` | Neutral template for untracked host-specific interactive helpers | `$HOME/.bashrc.d/custom.d/host_local.sh` (`0600`, optional) |
 | `bashrc.d/custom.d/color_palettes/default.conf.example` | Neutral semantic `KEY=SGR` color palette template | `$HOME/.bashrc.d/custom.d/color_palettes/<name>.conf` (`0600`, optional) |
 | `bashrc.d/custom.d/prompt_styles/twoline.sh.example` | Neutral two-line prompt style template consuming `THEME_PS1_*` only | `$HOME/.bashrc.d/custom.d/prompt_styles/<name>.sh` (`0600`, optional) |
@@ -225,11 +225,15 @@ To revert an optional `$HOME/.profile` installation, restore `${HOME}/.profile-b
 
 ### Declarative config.conf reference
 
-`config.conf` accepts strictly `4` nuclear keys using literal `KEY=value` lines (`UTF-8`, `LF` only, no BOM/CR/NUL, no quotes around values, no inline comments). Unknown keys, duplicate keys, or invalid values fail closed and preserve defaults atomically:
+`config.conf` accepts strictly `8` declarative keys using literal `KEY=value` lines (`UTF-8`, `LF` only, no BOM/CR/NUL, no quotes around values, no inline comments). Unknown keys, duplicate keys, or invalid values fail closed and preserve defaults atomically:
 
 | Key | Allowed values | Default | Purpose |
 | --- | --- | --- | --- |
 | `EDITOR` | `^[A-Za-z0-9._/-]+$` | `nano` | Exported interactive editor |
+| `BANNER` | `true` or `false` | `false` | Enable startup banner rendered by `custom.d/banner.sh` |
+| `BANNER_LOGO` | `<= 64` chars, zero control characters | `bash` | Headline text passed to `figlet` or plain-text fallback |
+| `BANNER_MESSAGE` | `<= 120` chars, zero control characters (empty disables) | empty | Optional subtitle line rendered below the banner |
+| `BANNER_FONT` | `^[A-Za-z0-9._-]+$` (excluding `..`) | `smslant` | `figlet` font identifier |
 | `THEME` | `0` or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `mono` | Active color palette (`0` disables ANSI colors) |
 | `PROMPT_STYLE` | `distro`, `default`, or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `default` | Active `PS1` layout module |
 | `MODULES_ENABLED` | Comma-separated unique subset of `{shellopts,history,completion,theme,prompt,system}` | `shellopts,history,completion,theme,prompt,system` | Exact core module load set and order |
@@ -258,10 +262,10 @@ To revert an optional `$HOME/.profile` installation, restore `${HOME}/.profile-b
     1. `PROMPT_STYLE=<name>`: Unsets any prior `prompt_style_render`, validates and sources `custom.d/prompt_styles/<name>.sh`, and invokes `prompt_style_render`. On missing, untrusted, or failing styles, emits one concise stderr warning and falls back safely to `default`.
 - **Template:** See [bashrc.d/custom.d/prompt_styles/twoline.sh.example](bashrc.d/custom.d/prompt_styles/twoline.sh.example).
 
-### Custom modules, autonomous banner, and hook caching
+### Custom modules, startup banner, and hook caching
 
-- **Manual `custom.d/*.sh` loading:** After loading `MODULES_ENABLED`, `loader.sh` validates and sources regular non-symlink `$HOME/.bashrc.d/custom.d/*.sh` files in lexical order. Tracked neutral templates cover aliases ([aliases.sh.example](bashrc.d/custom.d/aliases.sh.example)), functions ([functions.sh.example](bashrc.d/custom.d/functions.sh.example)), host-local helpers ([host_local.sh.example](bashrc.d/custom.d/host_local.sh.example)), and the autonomous banner ([banner.sh.example](bashrc.d/custom.d/banner.sh.example)).
-- **Autonomous banner template:** Copy [bashrc.d/custom.d/banner.sh.example](bashrc.d/custom.d/banner.sh.example) to `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`) and edit its local settings (`BANNER_ENABLED='false'` by default, `BANNER_LOGO`, `BANNER_MESSAGE`, `BANNER_FONT`). It carries zero `config.conf` coupling, renders via optional `figlet` with plain-text `printf` fallback, and optionally consumes `THEME_ANSI_PRIMARY`, `THEME_ANSI_SECONDARY`, and `THEME_ANSI_RESET` when set by `modules/theme.sh`.
+- **Manual `custom.d/*.sh` loading:** After loading `MODULES_ENABLED`, `loader.sh` validates and sources regular non-symlink `$HOME/.bashrc.d/custom.d/*.sh` files in lexical order. Tracked neutral templates cover aliases ([aliases.sh.example](bashrc.d/custom.d/aliases.sh.example)), functions ([functions.sh.example](bashrc.d/custom.d/functions.sh.example)), host-local helpers ([host_local.sh.example](bashrc.d/custom.d/host_local.sh.example)), and the optional startup banner ([banner.sh.example](bashrc.d/custom.d/banner.sh.example)).
+- **Startup banner template:** Copy [bashrc.d/custom.d/banner.sh.example](bashrc.d/custom.d/banner.sh.example) to `$HOME/.bashrc.d/custom.d/banner.sh` (`0600`) and configure `BANNER=true`, `BANNER_LOGO`, `BANNER_MESSAGE`, and `BANNER_FONT` exclusively in `$HOME/.bashrc.d/config.conf`. The script holds zero local banner settings, reads strictly via `config_get`, renders via optional `figlet` with plain-text `printf` fallback, and optionally consumes `THEME_ANSI_PRIMARY`, `THEME_ANSI_SECONDARY`, and `THEME_ANSI_RESET` when set by `modules/theme.sh`.
 - **Generic init-hook cache (`lib/cache.sh`):** User scripts in `custom.d/*.sh` can call `cache_ensure_hook <name> <bin_path> <out_file_var> <gen_cmd...>` to cache mode-`0600` syntax-checked (`bash -n`) tool init scripts under `$XDG_CACHE_HOME/bashrc.d/` (fallback `$HOME/.cache/bashrc.d/`), invalidated automatically when binary path, mtime, or size changes. `loader.sh` preloads modes for `"${_bashrc_d_cache}"/*.sh` generically without hardcoding third-party tool names.
 - **Host-local and secret hygiene:** `.gitignore` (and optional local `.git/info/exclude`) excludes live `bashrc.d/config.conf`, `bashrc.d/custom.d/*.sh`, `bashrc.d/custom.d/color_palettes/*.conf`, `bashrc.d/custom.d/prompt_styles/*.sh`, and `profile/profile.d/*.sh`. Never hardcode passwords, tokens, private keys, or authenticated URIs inside shell files; load sensitive inputs from protected environment variables or external secret managers at runtime.
 

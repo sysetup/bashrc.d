@@ -6,6 +6,18 @@
 # Default interactive editor (^[A-Za-z0-9._/-]+$)
 EDITOR=nano
 
+# Startup banner toggle for custom.d/banner.sh (true | false)
+BANNER=false
+
+# Banner headline rendered by figlet or plain text (<= 64 chars)
+BANNER_LOGO=bash
+
+# Optional subtitle below banner (<= 120 chars; empty disables)
+BANNER_MESSAGE=
+
+# figlet font name (^[A-Za-z0-9._-]+$, no '..')
+BANNER_FONT=smslant
+
 # Color palette under custom.d/color_palettes/<name>.conf (mono | <name> | 0)
 THEME=mono
 
