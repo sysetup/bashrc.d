@@ -1,4 +1,4 @@
-# dot-bashrc
+# bashrc.d
 
 ```text
    ____             __
