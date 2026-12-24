@@ -32,7 +32,7 @@ Standalone modular GNU Bash interactive runtime (`bashrc.d/`) and optional harde
 ## Capabilities and design highlights
 
 - **Decoupled nuclear runtime core:** Ships strictly `6` core Bash logistics modules (`shellopts`, `history`, `completion`, `theme`, `prompt`, `system`) and `3` passive runtime libraries (`safe_source.sh`, `config.sh`, `cache.sh`), free of personal shortcuts and hardcoded third-party tool hooks.
-- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` against an 8-key allowlist (`EDITOR`, `BANNER`, `BANNER_LOGO`, `BANNER_MESSAGE`, `BANNER_FONT`, `THEME`, `PROMPT_STYLE`, `MODULES_ENABLED`), rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
+- **Non-executing configuration parsing:** `bashrc.d/lib/config.sh` parses `config.conf` strictly as `UTF-8`/`LF` `KEY=value` data via `read -r` against an 8-key allowlist (`EDITOR`, `MODULES_ENABLED`, `THEME`, `PROMPT_STYLE`, `BANNER`, `BANNER_LOGO`, `BANNER_MESSAGE`, `BANNER_FONT`), rejecting BOM, CR, NUL bytes, unknown keys, duplicate keys, and shell expansion.
 - **Runtime file-trust enforcement:** `bashrc.d/lib/safe_source.sh` verifies regular non-symlink status, root containment, owner match (`-O`), and non-group/world-writable permissions (`mode & 022 == 0`) with single-fork batch `stat` mode preloading before sourcing runtime scripts, palettes, prompt styles, or cached hooks.
 - **Orthogonal theme and prompt interfaces:** `modules/theme.sh` parses `custom.d/color_palettes/<name>.conf` as non-executing `KEY=SGR` data and publishes `THEME_PS1_*` and `THEME_ANSI_*` variables; `modules/prompt.sh` dynamically loads `custom.d/prompt_styles/<name>.sh` (`prompt_style_render`) with zero hardcoded ANSI color codes.
 - **Generic init-hook cache utility:** `bashrc.d/lib/cache.sh` exposes `cache_ensure_hook` so user-owned scripts in `custom.d/` can cache syntax-checked (`bash -n`) mode-`0600` tool initialization scripts under `$XDG_CACHE_HOME/bashrc.d/` keyed by binary path, mtime, and size without coupling core to any third-party tool.
@@ -230,13 +230,13 @@ To revert an optional `$HOME/.profile` installation, restore `${HOME}/.profile-b
 | Key | Allowed values | Default | Purpose |
 | --- | --- | --- | --- |
 | `EDITOR` | `^[A-Za-z0-9._/-]+$` | `nano` | Exported interactive editor |
+| `MODULES_ENABLED` | Comma-separated unique subset of `{shellopts,history,completion,theme,prompt,system}` | `shellopts,history,completion,theme,prompt,system` | Exact core module load set and order |
+| `THEME` | `0` or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `mono` | Active color palette (`0` disables ANSI colors) |
+| `PROMPT_STYLE` | `distro`, `default`, or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `default` | Active `PS1` layout module |
 | `BANNER` | `true` or `false` | `false` | Enable startup banner rendered by `custom.d/banner.sh` |
 | `BANNER_LOGO` | `<= 64` chars, zero control characters | `bash` | Headline text passed to `figlet` or plain-text fallback |
 | `BANNER_MESSAGE` | `<= 120` chars, zero control characters (empty disables) | empty | Optional subtitle line rendered below the banner |
 | `BANNER_FONT` | `^[A-Za-z0-9._-]+$` (excluding `..`) | `smslant` | `figlet` font identifier |
-| `THEME` | `0` or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `mono` | Active color palette (`0` disables ANSI colors) |
-| `PROMPT_STYLE` | `distro`, `default`, or `^[a-z0-9][a-z0-9_]*$` (`<= 64` chars) | `default` | Active `PS1` layout module |
-| `MODULES_ENABLED` | Comma-separated unique subset of `{shellopts,history,completion,theme,prompt,system}` | `shellopts,history,completion,theme,prompt,system` | Exact core module load set and order |
 
 ### Theme palette contract
 

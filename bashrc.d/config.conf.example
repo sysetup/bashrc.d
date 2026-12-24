@@ -3,8 +3,21 @@
 # Grammar: UTF-8/LF KEY=value, blank lines, and whole-line # comments only.
 # Values after the first '=' are literal (do not quote or add inline comments).
 
+# Core runtime
+
 # Default interactive editor (^[A-Za-z0-9._/-]+$)
 EDITOR=nano
+
+# Comma-separated nuclear core modules in exact load order
+MODULES_ENABLED=shellopts,history,completion,theme,prompt,system
+
+# Presentation and custom.d extensions
+
+# Color palette under custom.d/color_palettes/<name>.conf (mono | <name> | 0)
+THEME=mono
+
+# Prompt style under custom.d/prompt_styles/<name>.sh (default | distro | <name>)
+PROMPT_STYLE=default
 
 # Startup banner toggle for custom.d/banner.sh (true | false)
 BANNER=false
@@ -17,12 +30,3 @@ BANNER_MESSAGE=
 
 # figlet font name (^[A-Za-z0-9._-]+$, no '..')
 BANNER_FONT=smslant
-
-# Color palette under custom.d/color_palettes/<name>.conf (mono | <name> | 0)
-THEME=mono
-
-# Prompt style under custom.d/prompt_styles/<name>.sh (default | distro | <name>)
-PROMPT_STYLE=default
-
-# Comma-separated nuclear core modules in exact load order
-MODULES_ENABLED=shellopts,history,completion,theme,prompt,system
