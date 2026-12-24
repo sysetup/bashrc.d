@@ -1,6 +1,11 @@
 # Ephemeral test and agent scratch storage
 .agent-tmp/
 
+# Local user and host-specific shell customizations
+custom.d/*.sh
+custom.d/color_palettes/*.conf
+custom.d/prompt_styles/*.sh
+
 # Editor and OS artifacts
 *.swp
 *.swo
